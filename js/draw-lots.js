@@ -33,11 +33,18 @@
   function selected(){const d=state();const raw=$('drawLotsCategory')?.value;if(raw==null||raw==='')return null;const id=String(raw).trim();const pool=[...(d?.categories||[]),...categories()];return pool.find(c=>String(c?.id??'').trim()===id)||null;}
   function teamName(id){const d=state();return d?.teams?.find(t=>String(t.id)===String(id))?.name||'—';}
   function anyoAgeOK(p,c){
-    const a=Number(p?.age);if(!Number.isFinite(a))return false;
+    // A missing age is not evidence that a registered performer is ineligible.
+    // Keep the registration visible; apply the age rule only when a usable age
+    // exists. This prevents NULL/blank ages from silently removing athletes.
+    const raw=p?.age;
+    if(raw===null||raw===undefined||String(raw).trim()==='')return true;
+    const a=Number(raw);if(!Number.isFinite(a))return true;
+    const minRaw=c?.ageFrom??c?.age_min, maxRaw=c?.ageTo??c?.age_max;
+    let min=Number(minRaw),max=Number(maxRaw);
     const label=(String(c?.preset||'')+' '+String(c?.name||'')).toLowerCase();
-    if(label.includes('elementary'))return a>=1&&a<=12;
-    if(label.includes('secondary'))return a>=13&&a<=17;
-    return a>=Number(c?.ageFrom||0)&&a<=Number(c?.ageTo||99);
+    if(!Number.isFinite(min)||min===0){if(label.includes('elementary'))min=1;else if(label.includes('secondary'))min=13;else min=0;}
+    if(!Number.isFinite(max)||max===0){if(label.includes('elementary'))max=12;else if(label.includes('secondary'))max=17;else max=99;}
+    return a>=min&&a<=max;
   }
   function anyoComboOK(p,c,type){
     const e=p?.events||{};
@@ -194,6 +201,21 @@
     renderSelected();
   }
   let drawHydrationToken=0;
+  // Do not replace the Draw Lots table while an operator is editing a number.
+  // Replacing tbody.innerHTML destroys the focused input (especially noticeable
+  // on Android, where the numeric keyboard closes immediately).
+  let drawInputEditing=false;
+  let pendingDrawRender=false;
+  let pendingDrawRenderOptions={};
+  const drawInputValues=new Map();
+  function flushPendingDrawRender(){
+    if(drawInputEditing)return;
+    if(pendingDrawRender){
+      const opts={...pendingDrawRenderOptions,forceRender:true};
+      pendingDrawRender=false;pendingDrawRenderOptions={};
+      renderSelected(opts);
+    }
+  }
   async function hydrateSavedDraw(c,list){
     const token=++drawHydrationToken;
     if(!c||!list?.length||!window.RADIUM_DB)return;
@@ -352,6 +374,10 @@
   }
   function renderSelected(options={}){
     const c=selected(),d=state(),info=$('drawLotsInfo'),tb=$('drawLotsTable'),status=$('drawLotsStatus');
+    if(tb&&drawInputEditing&&!options.forceRender){
+      pendingDrawRender=true;pendingDrawRenderOptions={...pendingDrawRenderOptions,...options};
+      return;
+    }
     if(!c){if(info)info.innerHTML='<strong>Select a category.</strong> The Tournament Manager records the physical draw result here.';if(tb)tb.innerHTML='<tr><td colspan="5" class="draw-lots-empty">No category selected.</td></tr>';if(status)status.textContent='NOT DRAWN';return;}
     const list=competitors(c),any=isAnyo(c),type=any?(c.anyoType||'Individual'):'Combative';
     if(!options.skipCloudHydrate){
@@ -366,7 +392,7 @@
     const drawn=list.length>0&&list.every(x=>Number.isInteger(x.draw)&&x.draw>=1&&x.draw<=list.length)&&new Set(list.map(x=>x.draw)).size===list.length;
     if(status)status.textContent=drawn?'DRAW COMPLETE':'ENTER DRAW';
     const rows=[...list].sort((a,b)=>{const ad=Number(a.draw),bd=Number(b.draw);if(Number.isFinite(ad)&&Number.isFinite(bd))return ad-bd; if(Number.isFinite(ad))return -1;if(Number.isFinite(bd))return 1;return a.name.localeCompare(b.name);});
-    if(tb)tb.innerHTML=rows.length?rows.map(x=>`<tr data-draw-row="${esc(x.id)}"><td><input class="draw-number-input" data-draw-id="${esc(x.id)}" type="number" min="1" max="${list.length}" step="1" value="${Number.isInteger(x.draw)?x.draw:''}" inputmode="numeric" aria-label="Draw number for ${esc(x.name)}"></td><td><b>${esc(x.name)}</b></td><td>${esc(teamName(x.teamId))}</td><td>${x.kind==='entry'?'GROUP ENTRY':'PLAYER REGISTRATION'}</td><td>${any?'PERFORMANCE ORDER':'SEED'}</td></tr>`).join(''):'<tr><td colspan="5" class="draw-lots-empty">No eligible competitors or entries found.</td></tr>';
+    if(tb)tb.innerHTML=rows.length?rows.map(x=>`<tr data-draw-row="${esc(x.id)}"><td><input class="draw-number-input" data-draw-id="${esc(x.id)}" type="number" min="1" max="${list.length}" step="1" value="${esc(drawInputValues.has(String(x.id))?drawInputValues.get(String(x.id)):(Number.isInteger(x.draw)?x.draw:''))}" inputmode="numeric" aria-label="Draw number for ${esc(x.name)}"></td><td><b>${esc(x.name)}</b></td><td>${esc(teamName(x.teamId))}</td><td>${x.kind==='entry'?'GROUP ENTRY':'PLAYER REGISTRATION'}</td><td>${any?'PERFORMANCE ORDER':'SEED'}</td></tr>`).join(''):'<tr><td colspan="5" class="draw-lots-empty">No eligible competitors or entries found.</td></tr>';
   }
 
   async function persistDrawDirectlyToSupabase(c,list,values,now){
@@ -378,14 +404,57 @@
     if(isAnyo(c)){
       for(const x of list){
         const n=Number(values.get(String(x.id)));
-        if(x.kind==='player'){
-          const e=x.entry;
-          if(!e?.id||String(e.id).startsWith('tmp-'))continue;
+        let e=x.entry;
+        if(x.kind==='player'&&(!e?.id||String(e.id).startsWith('tmp-'))){
+          // A player-only category registration may not yet have a durable
+          // anyo_entries row. Promote that temporary roster item to a real
+          // entry before saving its draw number; never silently skip it.
+          const found=await window.RADIUM_DB.select('anyo_entries',{select:'id,entry_number,draw_order',eq:{tournament_id:tid,category_id:c.id,entry_type:'Individual',entry_number:String(e?.number||x.player.number||x.player.id)}});
+          if(found?.error)throw new Error('Could not check Anyo entry for '+x.name+': '+(found.error.message||found.error));
+          let cloudEntry=found.data?.[0];
+          if(!cloudEntry){
+            const made=await window.RADIUM_DB.insertOne('anyo_entries',{tournament_id:tid,category_id:c.id,entry_type:'Individual',entry_number:String(e?.number||x.player.number||x.player.id),style:e?.style||c.anyoStyle||'Traditional',weapon:e?.weapon||c.anyoWeapon||'Any',status:'active',draw_order:n,draw_type:'DEPED_PHYSICAL_LOTS',drawn_at:now});
+            if(made?.error||!made?.data?.id)throw new Error('Could not create Anyo entry for '+x.name+': '+(made?.error?.message||'No entry ID returned'));
+            cloudEntry=made.data;
+          }
+          const memberCheck=await window.RADIUM_DB.select('anyo_entry_members',{select:'entry_id,player_id',eq:{tournament_id:tid,entry_id:cloudEntry.id,player_id:x.player.id}});
+          if(memberCheck?.error)throw new Error('Could not verify Anyo performer link for '+x.name+': '+(memberCheck.error.message||memberCheck.error));
+          if(!(memberCheck.data||[]).length){
+            const member=await window.RADIUM_DB.insert('anyo_entry_members',[{entry_id:cloudEntry.id,tournament_id:tid,player_id:x.player.id,member_position:1}]);
+            if(member?.error)throw new Error('Could not link Anyo performer '+x.name+': '+(member.error.message||member.error));
+          }
+          const reg=await window.RADIUM_DB.update('category_registrations',{anyo_entry_id:cloudEntry.id},{tournament_id:tid,category_id:c.id,player_id:x.player.id});
+          if(reg?.error)throw new Error('Could not link Anyo registration for '+x.name+': '+(reg.error.message||reg.error));
+          e={...e,id:cloudEntry.id,drawOrder:n,drawType:'DEPED_PHYSICAL_LOTS',drawnAt:now};
+          x.entry=e;
+        }else{
+          if(!e?.id)throw new Error('Anyo entry is missing an ID for '+x.name+'.');
           const r=await window.RADIUM_DB.update('anyo_entries',{draw_order:n,draw_type:'DEPED_PHYSICAL_LOTS',drawn_at:now},{id:e.id,tournament_id:tid});
           if(r?.error)throw new Error('ANYO draw save failed for '+(e.number||e.id)+': '+(r.error.message||r.error));
-        }else{
-          const r=await window.RADIUM_DB.update('anyo_entries',{draw_order:n,draw_type:'DEPED_PHYSICAL_LOTS',drawn_at:now},{id:x.entry.id,tournament_id:tid});
-          if(r?.error)throw new Error('ANYO group draw save failed for '+(x.entry.number||x.entry.id)+': '+(r.error.message||r.error));
+        }
+      }
+      const verify=await window.RADIUM_DB.select('anyo_entries',{select:'id,category_id,entry_type,draw_order,draw_type',eq:{tournament_id:tid,category_id:c.id}});
+      if(verify?.error)throw new Error('Anyo draw verification failed: '+(verify.error.message||verify.error));
+      const saved=new Map((verify.data||[]).map(row=>[String(row.id),Number(row.draw_order)]));
+      for(const x of list){const id=String(x.entry?.id||'');const expected=Number(values.get(String(x.id)));if(!id||saved.get(id)!==expected)throw new Error('Supabase verification failed for Anyo performer '+x.name+'.');}
+      // Verify the normalized performer and registration links as well as the
+      // draw number. An entry row alone is not enough to guarantee that the
+      // Anyo Performers roster can reconstruct the athlete after reload.
+      const individualPlayers=list.filter(x=>x.kind==='player');
+      if(individualPlayers.length){
+        const [membersCheck,regsCheck]=await Promise.all([
+          window.RADIUM_DB.select('anyo_entry_members',{select:'entry_id,player_id',eq:{tournament_id:tid}}),
+          window.RADIUM_DB.select('category_registrations',{select:'id,player_id,anyo_entry_id,status',eq:{tournament_id:tid,category_id:c.id}})
+        ]);
+        if(membersCheck?.error)throw new Error('Anyo performer-link verification failed: '+(membersCheck.error.message||membersCheck.error));
+        if(regsCheck?.error)throw new Error('Anyo registration verification failed: '+(regsCheck.error.message||regsCheck.error));
+        const memberPairs=new Set((membersCheck.data||[]).map(row=>String(row.entry_id)+'|'+String(row.player_id)));
+        const regByPlayer=new Map((regsCheck.data||[]).map(row=>[String(row.player_id||''),row]));
+        for(const x of individualPlayers){
+          const entryId=String(x.entry?.id||'');
+          if(!memberPairs.has(entryId+'|'+String(x.player.id)))throw new Error('Supabase saved the draw but did not retain the Anyo performer link for '+x.name+'.');
+          const reg=regByPlayer.get(String(x.player.id));
+          if(!reg||String(reg.anyo_entry_id||'')!==entryId)throw new Error('Supabase saved the draw but did not retain the category registration link for '+x.name+'.');
         }
       }
       return;
@@ -437,6 +506,16 @@
       // authoritative Supabase rows. The normal cloud sync then backs up the
       // complete tournament state without being the only save mechanism.
       await persistDrawDirectlyToSupabase(c,list,values,now);
+      if(isAnyo(c)){
+        for(const x of list){
+          if(x.kind==='player'){
+            const local=(d.anyoEntries||[]).find(e=>String(e.categoryId)===String(c.id)&&e.type==='Individual'&&(e.memberIds||[]).some(id=>String(id)===String(x.player.id)));
+            if(local){local.id=x.entry.id;local.drawOrder=Number(values.get(String(x.id)));local.drawType='DEPED_PHYSICAL_LOTS';local.drawnAt=now;}
+            const reg=(d.registrations||[]).find(r=>String(r.categoryId??r.category_id)===String(c.id)&&String(r.playerId??r.player_id)===String(x.player.id));
+            if(reg){reg.anyoEntryId=x.entry.id;}
+          }
+        }
+      }
       window.__RADIUM_SET_DATA?.(d);
       // IMPORTANT: Do not run the full tournament-state cloud sync here. Draw Lots
       // is an official physical result and its direct Supabase rows are already the
@@ -461,7 +540,8 @@
         const good=new Set((verify.data||[]).filter(x=>wanted.has(String(x.player_id))&&Number(x.seed)===wanted.get(String(x.player_id))&&Number(x.draw_number)===wanted.get(String(x.player_id))).map(x=>String(x.player_id)));
         if(good.size!==list.length)throw new Error(`Final Supabase verification found ${good.size} of ${list.length} saved seeds.`);
       }
-      renderSelect();renderSelected();window.renderAll?.();
+      drawInputValues.clear();pendingDrawRender=false;pendingDrawRenderOptions={};
+      renderSelect();renderSelected({forceRender:true});window.renderAll?.();
       alert(isAnyo(c)?'Official Anyo performance order saved to Supabase.':'Official seed numbers saved to Supabase.');
     }catch(e){
       console.error('Draw save failed:',e);
@@ -470,9 +550,13 @@
   }
   window.renderDrawLots=renderSelect;window.RADIUM_DRAW_LOTS={isDepEdTournament,refreshVisibility};
   function bind(){
-    $('drawLotsCategory')?.addEventListener('change',()=>{const d=state();if(d)d.activeCategory=$('drawLotsCategory').value||null;renderSelected();});
+    const drawTable=$('drawLotsTable');
+    drawTable?.addEventListener('focusin',event=>{if(event.target?.matches?.('.draw-number-input'))drawInputEditing=true;});
+    drawTable?.addEventListener('input',event=>{if(event.target?.matches?.('.draw-number-input'))drawInputValues.set(String(event.target.dataset.drawId),event.target.value);});
+    drawTable?.addEventListener('focusout',event=>{if(!event.target?.matches?.('.draw-number-input'))return;setTimeout(()=>{const active=document.activeElement;if(active&&drawTable.contains(active)&&active.matches?.('.draw-number-input'))return;drawInputEditing=false;flushPendingDrawRender();},0);});
+    $('drawLotsCategory')?.addEventListener('change',()=>{drawInputEditing=false;drawInputValues.clear();pendingDrawRender=false;pendingDrawRenderOptions={};const d=state();if(d)d.activeCategory=$('drawLotsCategory').value||null;renderSelected({forceRender:true});});
     $('runDrawLotsBtn')?.addEventListener('click',saveDraw);
-    $('redrawLotsBtn')?.addEventListener('click',()=>{if(confirm('Replace the saved draw numbers for this category? Enter the new physical draw results and save.'))renderSelected();});
+    $('redrawLotsBtn')?.addEventListener('click',()=>{if(confirm('Replace the saved draw numbers for this category? Enter the new physical draw results and save.')){drawInputValues.clear();renderSelected({forceRender:true});}});
     $('refreshDrawLotsBtn')?.addEventListener('click',renderSelect);
     document.querySelectorAll('.nav-item[data-page="drawLotsPage"]').forEach(b=>b.addEventListener('click',()=>setTimeout(renderSelect,0)));
     refreshVisibility();renderSelect();

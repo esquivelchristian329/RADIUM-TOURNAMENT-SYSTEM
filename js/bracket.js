@@ -157,13 +157,36 @@ async function loadAnyoPerformerDirectory(){
       if(!membersByEntry.has(k))membersByEntry.set(k,[]);
       membersByEntry.get(k).push(m);
     });
-    const entries=(er.data||[]).filter(e=>!['deleted','withdrawn'].includes(String(e.status||'').toLowerCase())).map(e=>{
+    const activeRegs=(rr.data||[]).filter(r=>!['CANCELLED','DELETED','WITHDRAWN','NO_SHOW','NO SHOW'].includes(String(r.status||'ACTIVE').toUpperCase()));
+    // Some historical registrations have player_id but no anyo_entry_id or
+    // anyo_entry_members row. Treat those registrations as valid roster data.
+    for(const r of activeRegs){
+      if(!r.player_id||!r.anyo_entry_id)continue;
+      const key=String(r.anyo_entry_id);
+      if(!membersByEntry.has(key))membersByEntry.set(key,[]);
+      if(!membersByEntry.get(key).some(m=>String(m.player_id)===String(r.player_id)))
+        membersByEntry.get(key).push({entry_id:r.anyo_entry_id,player_id:r.player_id,member_position:1});
+    }
+    let entries=(er.data||[]).filter(e=>!['deleted','withdrawn','cancelled'].includes(String(e.status||'').toLowerCase())).map(e=>{
       const members=(membersByEntry.get(String(e.id))||[]).sort((a,b)=>Number(a.member_position||0)-Number(b.member_position||0));
       const people=members.map(m=>players.get(String(m.player_id))).filter(Boolean);
       const names=people.map(p=>[p.first_name,p.middle_name,p.last_name].filter(Boolean).join(' ')).filter(Boolean);
       const teamNames=[...new Set(people.map(p=>teams.get(String(p.team_id))?.name).filter(Boolean))];
       return {id:e.id,categoryId:e.category_id,number:e.entry_number||'',type:e.entry_type||'Individual',style:e.style||'Traditional',weapon:e.weapon||'Any',status:e.status||'active',drawOrder:Number.isFinite(Number(e.draw_order))?Number(e.draw_order):null,names,team:teamNames.join(' / ')||'No Team',memberIds:members.map(m=>String(m.player_id)).filter(Boolean),memberCount:people.length,rawMemberCount:members.length};
     });
+    const covered=new Set();
+    entries.forEach(e=>e.memberIds.forEach(pid=>covered.add(String(e.categoryId)+'|'+String(pid))));
+    for(const r of activeRegs){
+      if(!r.player_id)continue;
+      const category=categories.find(c=>String(c.id)===String(r.category_id));
+      const player=players.get(String(r.player_id));
+      if(!category||!player)continue;
+      const key=String(r.category_id)+'|'+String(r.player_id);
+      if(covered.has(key))continue;
+      const name=[player.first_name,player.middle_name,player.last_name].filter(Boolean).join(' ').trim()||player.player_number||'Unnamed performer';
+      entries.push({id:'registration-'+r.id,categoryId:r.category_id,number:player.player_number||'',type:category.division||'Individual',style:category.style||'Traditional',weapon:category.weapon||'Any',status:'active',drawOrder:null,names:[name],team:teams.get(String(r.team_id||player.team_id))?.name||'No Team',memberIds:[String(player.id)],memberCount:1,rawMemberCount:1,registrationOnly:true});
+      covered.add(key);
+    }
     const entryIds=new Set(entries.map(e=>String(e.id)));
     const activeCategories=categories.filter(c=>entries.some(e=>String(e.categoryId)===String(c.id))||categories.length);
     const unresolved=entries.filter(e=>e.rawMemberCount>0&&e.memberCount===0).length;
@@ -184,45 +207,9 @@ async function loadAnyoPerformerDirectory(){
       if(preset.includes('SECONDARY')||level==='secondary')return 'Secondary';
       return String(c?.name||'').toLowerCase().includes('secondary')?'Secondary':'Elementary';
     };
-    const anyoEntryHasElementaryRegistration=(entry, allEntries, playerMap, elementaryCategories)=>{
-      const ids=(entry?.memberIds||[]).map(String).filter(Boolean);
-      if(!ids.length)return false;
-      const elementaryIds=new Set(elementaryCategories.map(c=>String(c.id)));
-      return allEntries.some(other=>{
-        if(String(other?.id)===String(entry?.id))return false;
-        if(!elementaryIds.has(String(other?.categoryId)))return false;
-        if(['deleted','withdrawn'].includes(String(other?.status||'').toLowerCase()))return false;
-        const otherIds=(other?.memberIds||[]).map(String).filter(Boolean);
-        if(!otherIds.length)return false;
-        // Individual: the same athlete is registered in Elementary.
-        if(String(entry?.type||'Individual').toLowerCase()==='individual'){
-          return ids.some(id=>otherIds.includes(id));
-        }
-        // Synchronized/Mixed: treat the group as the same registration when
-        // the member sets overlap substantially (or exactly), not merely one
-        // unrelated athlete from the same team.
-        const overlap=ids.filter(id=>otherIds.includes(id)).length;
-        const minSize=Math.min(ids.length,otherIds.length);
-        return minSize>0 && overlap===minSize;
-      });
-    };
-    const secondaryEntryConflictsWithElementary=(entry, category, allEntries, playerMap, elementaryCategories)=>{
-      if(divisionOf(category)!=='Secondary')return false;
-      const memberIds=(entry?.memberIds||[]).map(String).filter(Boolean);
-      if(!memberIds.length)return false;
-      const elementaryMax=Math.max(0,...elementaryCategories.map(c=>Number(c.age_max)).filter(Number.isFinite));
-      if(!elementaryMax)return false;
-      // Only suppress a Secondary duplicate when the same performer/group is
-      // also registered in Elementary AND the member is within the Elementary
-      // age range. This fixes duplicate cross-level registrations without
-      // using age alone to decide school level.
-      const hasElementaryRegistration=anyoEntryHasElementaryRegistration(entry,allEntries,playerMap,elementaryCategories);
-      if(!hasElementaryRegistration)return false;
-      return memberIds.some(id=>{
-        const p=playerMap.get(id);
-        return p&&Number.isFinite(Number(p.age))&&Number(p.age)<=elementaryMax;
-      });
-    };
+    // Do not suppress entries because a member is also present in another
+    // school-level category. Anyo category registration is authoritative; age
+    // overlap or shared members must never hide a valid entry from this list.
     const sortedCategories=[...categories].sort((a,b)=>{
       const da=divisionOf(a),db=divisionOf(b); if(da!==db)return da==='Elementary'?-1:1;
       const wa=weaponOrder[a.weapon]||99,wb=weaponOrder[b.weapon]||99; if(wa!==wb)return wa-wb;
@@ -239,9 +226,10 @@ async function loadAnyoPerformerDirectory(){
     let cards='';
     if(selectedCategory){
       const c=selectedCategory;
-      const elementaryCategories=categories.filter(x=>divisionOf(x)==='Elementary');
-      const playerMap=players;
-      const rawRows=entries.filter(e=>String(e.categoryId)===String(c.id)&&!secondaryEntryConflictsWithElementary(e,c,entries,playerMap,elementaryCategories));
+      // Render every active entry assigned to this category. Do not apply
+      // cross-category age/member de-duplication here: it hid legitimate
+      // Secondary and Synchronized Anyo registrations after returning to this page.
+      const rawRows=entries.filter(e=>String(e.categoryId)===String(c.id));
       const rows=[...rawRows].sort((a,b)=>{const ad=Number(a.drawOrder),bd=Number(b.drawOrder);if(Number.isFinite(ad)&&Number.isFinite(bd))return ad-bd||String(a.number).localeCompare(String(b.number));if(Number.isFinite(ad))return -1;if(Number.isFinite(bd))return 1;return String(a.number).localeCompare(String(b.number));});
       const body=rows.length?rows.map((e,i)=>{
         const name=e.names.length?e.names.join(' + '):(e.rawMemberCount?`PLAYER RECORD NOT RESOLVED • ${e.number||e.id}`:(e.number||e.id));
@@ -269,7 +257,7 @@ async function loadAnyoPerformerDirectory(){
     mappedCats.forEach(c=>catMap.set(String(c.id),{...(catMap.get(String(c.id))||{}),...c}));
     data.categories=[...catMap.values()];
     data.players=[...players.values()].map(p=>({id:p.id,number:p.player_number||'',name:[p.first_name,p.middle_name,p.last_name].filter(Boolean).join(' '),sex:p.gender||'',age:p.age,weight:p.weight,teamId:p.team_id||'',events:p.events||{}}));
-    data.anyoEntries=entries.map(e=>({id:e.id,number:e.number,type:e.type,categoryId:e.categoryId,style:e.style,weapon:e.weapon,memberIds:(membersByEntry.get(String(e.id))||[]).sort((a,b)=>Number(a.member_position||0)-Number(b.member_position||0)).map(m=>m.player_id),status:'active'}));
+    data.anyoEntries=entries.filter(e=>!e.registrationOnly).map(e=>({id:e.id,number:e.number,type:e.type,categoryId:e.categoryId,style:e.style,weapon:e.weapon,memberIds:e.memberIds||[],status:e.status||'active',drawOrder:e.drawOrder}));
     __anyoCloudLoadKey=tid;
     __anyoDirectoryRetryCount=0;
   }catch(e){
@@ -1532,9 +1520,36 @@ $('openCategoryResultsPrint')?.addEventListener('click',()=>showPage('resultsPag
 $('printAllCategoryResults')?.addEventListener('click',()=>{const event=String($('resultsEventFilter')?.value||'ALL').toUpperCase();const ids=resultCategoryList().filter(c=>event==='ALL'||resultEventType(c)===event).map(c=>c.id);printCategoryResultSheets(ids)});
 
 function medalCategoryLevel(m){const c=cat(m?.categoryId);if(!c)return 'unclassified';const label=`${c.preset||''} ${c.name||''}`.toLowerCase();if(/\belementary\b/.test(label))return 'elementary';if(/\bsecondary\b/.test(label))return 'secondary';const min=Number(c.ageFrom??c.age_min),max=Number(c.ageTo??c.age_max);if(Number.isFinite(max)&&max>0&&max<=12)return 'elementary';if(Number.isFinite(min)&&min>=13)return 'secondary';const p=player(m?.playerId),a=Number(p?.age);if(Number.isFinite(a)&&a>0)return a<=12?'elementary':'secondary';return 'unclassified'}
-function medalCountsForLevel(teamId,level){return data.medals.filter(m=>m.teamId===teamId&&medalCategoryLevel(m)===level).reduce((a,r)=>{if(r.medal&&Object.prototype.hasOwnProperty.call(a,r.medal))a[r.medal]++;return a},{gold:0,silver:0,bronze:0})}
-function renderMedalTally(level,bodyId){const rows=data.teams.map(t=>{const m=medalCountsForLevel(t.id,level),pts=m.gold*(Number(data.setup.gold)||0)+m.silver*(Number(data.setup.silver)||0)+m.bronze*(Number(data.setup.bronze)||0);return {...t,m,pts}}).filter(t=>t.m.gold+t.m.silver+t.m.bronze>0).sort((a,b)=>b.pts-a.pts||b.m.gold-a.m.gold||b.m.silver-a.m.silver||b.m.bronze-a.m.bronze||a.name.localeCompare(b.name));const body=$(bodyId);if(body)body.innerHTML=rows.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.name)}</td><td>${t.m.gold}</td><td>${t.m.silver}</td><td>${t.m.bronze}</td><td>${t.pts}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No medals recorded for this division yet.</td></tr>';return rows.length}
-function renderReports(){renderMedalTally('elementary','medalTableElementary');renderMedalTally('secondary','medalTableSecondary');const unknown=(data.medals||[]).filter(m=>medalCategoryLevel(m)==='unclassified');const note=$('medalTallyNote');if(note)note.textContent=unknown.length?`${unknown.length} medal record(s) belong to categories that could not be identified as Elementary or Secondary. Check the category name/age range to classify them.`:'Medals are grouped by category level; categories with Elementary/Secondary in the name or preset are identified automatically, with age ranges/player age used as a fallback.';const winners=data.categories.map(c=>{const w=c.bracket?.champion;return `<tr><td>${esc(c.name)}</td><td>${esc(w?(player(w)?.name||w):'—')}</td><td>${esc(w?team(player(w)?.teamId)?.name||'—':'—')}</td></tr>`}).join('');$('reportBody').innerHTML=`<h3>${esc(data.setup.name)}</h3><p>${esc(data.setup.date)} • ${esc(data.setup.venue)} • ${esc(data.setup.organizer)}</p><p>${data.players.length} players • ${data.categories.length} categories • ${data.results.length} confirmed matches</p><h3>Category Winners</h3><div class="table-wrap"><table><thead><tr><th>CATEGORY</th><th>WINNER</th><th>TEAM</th></tr></thead><tbody>${winners||'<tr><td colspan="3">No winners yet.</td></tr>'}</tbody></table></div>`}
+// Reports are derived from the same official standings rendered in Category Results.
+// Stored data.medals is retained for compatibility, but is not the source of truth
+// for this report because Anyo and some bracket result paths do not create medal rows.
+function officialMedalRecords(){
+  const out=[],seen=new Set();
+  const add=(categoryId,competitorId,teamId,medal,playerId=null)=>{
+    if(!medal||!teamId)return;
+    const key=[String(categoryId),String(competitorId),String(medal)].join('|');if(seen.has(key))return;seen.add(key);
+    out.push({categoryId,competitorId,playerId,teamId,medal:String(medal).toLowerCase()});
+  };
+  for(const c of data.categories||[]){
+    if(String(c.event||'').toLowerCase().includes('anyo')){
+      for(const row of anyoStandings(c.id)){
+        if(!row.medal)continue;
+        const entry=(data.anyoEntries||[]).find(e=>String(e.id)===String(row.id));
+        const firstId=entry?.memberIds?.[0]||row.id;const first=player(firstId);
+        add(c.id,row.id,first?.teamId||'',row.medal,first?.id||null);
+      }
+    }else{
+      for(const row of combativeStandings(c.id)){
+        if(!row.medal)continue;
+        const p=player(row.id);add(c.id,row.id,p?.teamId||'',row.medal,p?.id||null);
+      }
+    }
+  }
+  return out;
+}
+function medalCountsForLevel(teamId,level,records){return records.filter(m=>m.teamId===teamId&&medalCategoryLevel(m)===level).reduce((a,r)=>{if(r.medal&&Object.prototype.hasOwnProperty.call(a,r.medal))a[r.medal]++;return a},{gold:0,silver:0,bronze:0})}
+function renderMedalTally(level,bodyId,records){const rows=data.teams.map(t=>{const m=medalCountsForLevel(t.id,level,records),pts=m.gold*(Number(data.setup.gold)||0)+m.silver*(Number(data.setup.silver)||0)+m.bronze*(Number(data.setup.bronze)||0);return {...t,m,pts}}).filter(t=>t.m.gold+t.m.silver+t.m.bronze>0).sort((a,b)=>b.pts-a.pts||b.m.gold-a.m.gold||b.m.silver-a.m.silver||b.m.bronze-a.m.bronze||a.name.localeCompare(b.name));const body=$(bodyId);if(body)body.innerHTML=rows.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.name)}</td><td>${t.m.gold}</td><td>${t.m.silver}</td><td>${t.m.bronze}</td><td>${t.pts}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No finalized medal positions found for this division yet.</td></tr>';return rows.length}
+function renderReports(){const medals=officialMedalRecords();renderMedalTally('elementary','medalTableElementary',medals);renderMedalTally('secondary','medalTableSecondary',medals);const unknown=medals.filter(m=>medalCategoryLevel(m)==='unclassified');const note=$('medalTallyNote');if(note)note.textContent=unknown.length?`${unknown.length} calculated medal position(s) belong to categories that could not be identified as Elementary or Secondary. Check the category name/age range to classify them.`:'Medal tally is calculated directly from finalized Combative and Anyo category standings. Anyo tied medal positions remain pending until required repeat performances are complete.';const winners=data.categories.map(c=>{const w=c.bracket?.champion;return `<tr><td>${esc(c.name)}</td><td>${esc(w?(player(w)?.name||w):'—')}</td><td>${esc(w?team(player(w)?.teamId)?.name||'—':'—')}</td></tr>`}).join('');$('reportBody').innerHTML=`<h3>${esc(data.setup.name)}</h3><p>${esc(data.setup.date)} • ${esc(data.setup.venue)} • ${esc(data.setup.organizer)}</p><p>${data.players.length} players • ${data.categories.length} categories • ${data.results.length} confirmed matches</p><h3>Category Winners</h3><div class="table-wrap"><table><thead><tr><th>CATEGORY</th><th>WINNER</th><th>TEAM</th></tr></thead><tbody>${winners||'<tr><td colspan="3">No winners yet.</td></tr>'}</tbody></table></div>`}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $('printReport').onclick=()=>{showPage('reportsPage');setTimeout(()=>window.print(),80)};$('printBrackets').onclick=()=>{showPage('bracketPage');setTimeout(()=>{requestAnimationFrame(()=>{drawBracketConnectors();prepareBracketPrint();window.print()})},120)};
 function prepareBracketPrint(){const viewport=document.querySelector('#bracketPage .bracket-viewport'),canvas=$('bracketCanvas');if(!viewport||!canvas)return;canvas.style.transform='none';canvas.style.left='0px';canvas.style.top='0px';const w=Math.max(canvas.scrollWidth,canvas.offsetWidth),h=Math.max(canvas.scrollHeight,canvas.offsetHeight);if(!w||!h)return;const pageW=10.35*96,pageH=7.35*96,scale=Math.min(1,pageW/w,pageH/h);document.documentElement.style.setProperty('--radium-bracket-print-scale',String(scale));document.documentElement.style.setProperty('--radium-bracket-print-width',(w*scale)+'px');document.documentElement.style.setProperty('--radium-bracket-print-height',(h*scale)+'px');viewport.style.width=(w*scale)+'px';viewport.style.height=(h*scale)+'px';canvas.style.transformOrigin='top left';canvas.style.transform=`scale(${scale})`;document.body.classList.add('radium-bracket-print');}
