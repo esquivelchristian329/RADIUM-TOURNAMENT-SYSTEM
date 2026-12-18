@@ -33,6 +33,16 @@ body{overflow:auto}.top{position:sticky;top:0;z-index:20;background:rgba(5,13,23
 }
 .live-flow-note{margin:8px 0 12px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:12px;color:#334155}.flow-next{outline:3px solid #f5b700;outline-offset:2px}.flow-rank{display:inline-block;margin-left:7px;padding:2px 6px;border-radius:999px;background:#071a35;color:#fff;font-size:9px;font-weight:900;letter-spacing:.3px}.flow-waiting{opacity:.72}
 </style>
+<style>
+.bye-entry{border:1px solid #d7dee8;border-left:6px solid #e63b47;background:#fff;color:#172033}
+.bye-entry.bye-side-blue{border-left-color:#2581ee}
+.bye-entry .bye-tag{background:#e63b47;color:#fff}
+.bye-entry.bye-side-blue .bye-tag{background:#2581ee;color:#fff}
+.bye-entry b{color:#172033}
+.bye-entry .fighter-meta{color:#687588}
+.bye-entry .bye-side-label{font-size:8px;font-weight:900;color:#e63b47;white-space:nowrap}
+.bye-entry.bye-side-blue .bye-side-label{color:#2581ee}
+</style>
 </head>
 <body>
 <header class="top">
@@ -93,10 +103,10 @@ function drawTree(){
   const width=Math.max(wrap.scrollWidth,wrap.clientWidth),height=Math.max(wrap.scrollHeight,wrap.clientHeight);
   svg.setAttribute('width',width);svg.setAttribute('height',height);
   svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
-  const point=(el,side)=>{const r=el.getBoundingClientRect();return{x:(side==='right'?r.right:r.left)-wr.left+wrap.scrollLeft,y:r.top-wr.top+wrap.scrollTop+r.height/2}};
-  const draw=(from,to)=>{
+  const point=(el,side,slot=null)=>{const target=slot?el.querySelector('.fighter.'+slot):el;const r=(target||el).getBoundingClientRect();return{x:(side==='right'?r.right:r.left)-wr.left+wrap.scrollLeft,y:r.top-wr.top+wrap.scrollTop+r.height/2}};
+  const draw=(from,to,targetSlot=null)=>{
     if(!from||!to||from===to)return;
-    const a=point(from,'right'),z=point(to,'left');
+    const a=point(from,'right'),z=point(to,'left',targetSlot);
     if(z.x<=a.x)return;
     const mid=a.x+(z.x-a.x)/2;
     const path=document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -145,7 +155,7 @@ function drawTree(){
       const playerName=nameFor(entry.playerId,playerMap(tournamentSettings()));
       bye=[...document.querySelectorAll('.bye-entry')].find(el=>el.querySelector('b')?.textContent===playerName)||null;
     }
-    draw(bye,target);
+    draw(bye,target,String(entry?.targetSlot||'red').toLowerCase());
   }
 }
 function nextPow(n){let x=1;while(x<n)x*=2;return x}
@@ -401,7 +411,7 @@ function render(){
   b.rounds.forEach((r,ri)=>{const col=document.createElement('section');col.className='round';col.innerHTML=`<h3>${esc(b.mode==='roundrobin'?'ROUND '+(ri+1):roundName(ri,b.rounds.length))}</h3><div class="matches"></div>`;const list=col.querySelector('.matches');
     if(ri===0&&b.mode==='single'){
       const entries=[];(r||[]).forEach(m=>entries.push({pos:Number.isFinite(m.firstRoundPosition)?m.firstRoundPosition:999,type:'match',m}));(b.byeEntries||[]).forEach(x=>entries.push({pos:x.firstRoundPosition,type:'bye',x}));entries.sort((a,z)=>a.pos-z.pos||({bye:0,match:1}[a.type]-({bye:0,match:1}[z.type])));
-      entries.forEach(e=>{if(e.type==='match'){const mi=r.indexOf(e.m),wrap=document.createElement('div');wrap.innerHTML=matchHtml(e.m,ri,mi,pm,tm,b,readyIds.get(String(e.m.id)));list.appendChild(wrap.firstElementChild)}else{const wrap=document.createElement('div');wrap.className='bye-entry';wrap.dataset.targetMatch=e.x.targetMatchId||'';wrap.innerHTML=`<span class="bye-tag">BYE</span><div><b>${esc(nameFor(e.x.playerId,pm))}</b>${metaFor(e.x.playerId,pm,tm)?`<small class="fighter-meta">${esc(metaFor(e.x.playerId,pm,tm))}</small>`:''}</div><small>ADVANCES</small>`;list.appendChild(wrap)}});
+      entries.forEach(e=>{if(e.type==='match'){const mi=r.indexOf(e.m),wrap=document.createElement('div');wrap.innerHTML=matchHtml(e.m,ri,mi,pm,tm,b,readyIds.get(String(e.m.id)));list.appendChild(wrap.firstElementChild)}else{const wrap=document.createElement('div');const side=String(e.x.targetSlot||'red').toLowerCase()==='blue'?'blue':'red';wrap.className='bye-entry bye-side-'+side;wrap.dataset.targetMatch=e.x.targetMatchId||'';wrap.dataset.playerId=e.x.playerId||'';wrap.innerHTML=`<span class="bye-tag">BYE</span><div><b>${esc(nameFor(e.x.playerId,pm))}</b>${metaFor(e.x.playerId,pm,tm)?`<small class="fighter-meta">${esc(metaFor(e.x.playerId,pm,tm))}</small>`:''}</div><small class="bye-side-label">${side.toUpperCase()} SIDE · ADVANCES</small>`;list.appendChild(wrap)}});
     }else{
       r.forEach((m,mi)=>{const wrap=document.createElement('div');wrap.innerHTML=matchHtml(m,ri,mi,pm,tm,b,readyIds.get(String(m.id)));list.appendChild(wrap.firstElementChild)});
     }
@@ -458,3 +468,4 @@ init();
 </script>
 </body>
 </html>
+

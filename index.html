@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-<!-- RADIUM V14 ONLINE-ONLY -->
+<!-- RADIUM V115 V114 CSS TEXT-LEAK FIX -->
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RADIUM Tournament System</title><link rel="stylesheet" href="css/app.css">
+<title>RADIUM Tournament System</title><link rel="stylesheet" href="css/app.css?v=20261219v115">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="RADIUM-Version" content="V6 Fixed Local"><meta name="RADIUM-Local-Mode" content="true">
 <style id="RADIUM_LOCAL_STYLE_FALLBACK">
 
@@ -20,7 +20,8 @@ main{margin-left:260px;padding-top:76px;min-height:100vh}.content{max-width:1450
 .courts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.court{background:#fff;border:1px solid var(--line);border-radius:7px;padding:15px;box-shadow:var(--shadow)}.court.live{border-color:#2bb873}.court h3{margin:0 0 8px}.live-dot{color:#19a861}
 .anyo-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.anyo-toolbar-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px}.anyo-category{padding:0;overflow:hidden}.anyo-category-head{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 18px;border-bottom:1px solid var(--line);background:#0d223b}.anyo-category-head h3{margin:7px 0 4px}.anyo-style-badge{display:inline-block;padding:4px 8px;border-radius:999px;font-size:10px;font-weight:800}.anyo-style-badge.traditional{background:#0c3a29;color:#65d69a}.anyo-style-badge.nontraditional{background:#4b3510;color:#ffd36a}.anyo-table{min-width:1050px}.category-group{margin-bottom:20px}.category-group-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 8px}.category-group-title h3{margin:0}.anyo-actions{min-width:320px;margin-top:0}
 .checklist{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.check-item{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;text-align:left;background:#fff;border:1px solid var(--line);color:var(--text);padding:12px;border-radius:5px}.check-item.done{border-color:#9bd8b9}.check-icon{font-weight:700;color:#17a35c}.check-action{font-size:10px;color:var(--muted)}.info-strip{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.info-strip span{background:#fff;border:1px solid var(--line);padding:8px 10px;border-radius:5px;font-size:12px}
-#toast{position:fixed;right:18px;bottom:18px;background:#172331;color:#fff;border:1px solid #304358;padding:12px 16px;border-radius:6px;display:none;z-index:100}.modal{position:fixed;inset:0;background:rgba(10,22,35,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:100}.modal.show{display:flex}.modal-card{width:min(700px,100%);max-height:90vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.2)}.guide-list{padding-left:22px;line-height:1.65}.guide-list li{margin-bottom:8px}
+#toast{position:fixed;right:18px;bottom:18px;background:#172331;color:#fff;border:1px solid #304358;padding:12px 16px;border-radius:6px;display:none;z-index:100}.modal{position:fixed;inset:0;background:rgba(10,22,35,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:100}.modal.show{display:flex}.manual-bracket-grid{margin:16px 0}.manual-bracket-grid .field{display:flex;flex-direction:column;gap:7px;font-weight:700}.manual-bracket-grid select{width:100%;min-height:42px;padding:8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#172033}.manual-bracket-grid .full{grid-column:1/-1}.manual-bracket-grid+.button-row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.modal-card{width:min(700px,100%);max-height:90vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.2)}.guide-list{padding-left:22px;line-height:1.65}.guide-list li{margin-bottom:8px}
 @media(max-width:1100px){.current-tournament-id{max-width:38vw}.top-search{width:160px}.top-user{display:none}.stats-grid{grid-template-columns:repeat(2,1fr)}.grid.two{grid-template-columns:1fr}.checklist{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:800px){.current-tournament-id{max-width:42vw}.current-tournament-id .tid-label{display:none}.sidebar{transform:translateX(-100%);transition:transform .2s}.sidebar.open{transform:translateX(0)}.topbar{left:0}.menu-toggle{display:block}main{margin-left:0}.top-actions{gap:5px}.top-search{width:150px}.top-title h1{font-size:22px}.content{padding:20px 14px}.form-grid{grid-template-columns:1fr 1fr}.button-grid.three{grid-template-columns:1fr 1fr}.page-heading{align-items:flex-start;flex-direction:column}.hero{align-items:flex-start;flex-direction:column}.hero-actions{width:100%}}
 @media(max-width:600px){.current-tournament-id{max-width:55vw}.top-search{display:none}.fullscreen-btn{display:none}.status{display:none}.stats-grid{grid-template-columns:1fr 1fr;gap:10px}.stat{min-height:100px;padding:16px}.stat b{font-size:27px}.stat span{font-size:13px}.form-grid{grid-template-columns:1fr}.button-grid.two,.button-grid.three{grid-template-columns:1fr}.checklist{grid-template-columns:1fr}.anyo-summary{grid-template-columns:1fr 1fr}.anyo-toolbar-grid{grid-template-columns:1fr}.anyo-actions{min-width:0}.bracket-canvas{gap:18px}.bracket-round{min-width:205px}.bracket-match{min-width:195px}.card{padding:14px}.top-actions .top-icon{display:none}}
@@ -641,7 +642,7 @@ body{font-size:13px}.topbar{height:64px;padding:0 16px;gap:12px}.top-title h1{fo
   <div class="card" style="margin-top:18px"><div class="section-header"><h3>IMPORT REGISTRATION FILE</h3><span class="muted">Excel (.xlsx, .xls) • Word (.docx) • CSV</span></div><label class="entry-upload" for="entryFormFile"><strong>Tap here to choose an Excel or Word registration file</strong><span>RADIUM accepts different layouts and header names, reads multiple Excel sheets or Word tables, calculates age from birthday when available, understands event/category wording, and uses the RADIUM rules engine to match the official category.</span></label><input id="entryFormFile" type="file" accept=".xlsx,.xls,.docx,.csv" hidden><div id="entryImportNotice" class="entry-notice info">Ready to import an Excel, Word (.docx), or CSV registration file.</div></div>
   <div class="card"><div class="section-header"><div><h3>IMPORT PREVIEW</h3><div id="entryImportCount" class="entry-import-count">No file loaded.</div></div><div class="entry-actions"><select id="entryTeamFilter" class="search"><option value="">ALL TEAMS</option></select><button class="btn" id="copyTeamRegistrationBtn" disabled>COPY TEAM REGISTRATION</button><button class="btn primary" id="importEntryBtn" disabled>IMPORT VALID RESPONSES</button><button class="btn" id="entryAiRetryBtn" disabled>RUN AI AGAIN</button><button class="btn" id="clearEntryImportBtn">CLEAR</button></div></div><div class="entry-help"><b>How category matching works:</b> Different file formats and column names may be used. RADIUM separates Event, Anyo Type, Traditional/Non-Traditional style, and Weapon, then uses the player's Sex, Age/Birthdate, and Weight to find the matching category already created in RADIUM. A player can select multiple events; each matched category becomes a separate registration selection.</div><div class="table-wrap" style="margin-top:14px"><table class="entry-table"><thead><tr><th>#</th><th>PLAYER</th><th>SEX</th><th>AGE</th><th>WEIGHT</th><th>EVENTS / RADIUM CATEGORIES</th><th>VALIDATION</th></tr></thead><tbody id="entryImportTable"><tr><td colspan="6" class="empty">No file loaded.</td></tr></tbody></table></div></div>
 </div></section>
-<section id="bracketPage" class="page"><div class="content wide"><div class="page-heading"><div><h2>Admin Bracket</h2><p>Generate, regenerate, review BYEs/order, and lock the official elimination bracket. <b>Live scoring is handled from Live Bracket.</b></p></div><div class="button-grid four"><select id="bracketCategory"></select><button class="btn primary" id="generateBracket">GENERATE / REGENERATE</button><button class="btn" id="lockBracket">LOCK BRACKET</button><button class="btn" type="button" id="openBracketsPage">OPEN LIVE BRACKET</button></div></div><div class="card" id="matchFlowCard"><div class="section-header"><div><h3>PEKAF COMBATIVE MATCH FLOW</h3><p class="muted">Controls the order used by Match Queue and TV Display. Bracket advancement remains automatic.</p></div><span id="matchFlowBadge" class="mode-badge">ROUND BY ROUND</span></div><div class="form-grid"><label class="field full">Match Order<select id="matchFlowSelect"><option value="ROUND_CATEGORY">Round by Round • Category Order</option><option value="ROUND_BOYS_FIRST">Round by Round • Boys First</option><option value="ROUND_GIRLS_FIRST">Round by Round • Girls First</option><option value="BOYS_FIRST">Boys First • Then Round</option><option value="GIRLS_FIRST">Girls First • Then Round</option></select><small class="help-text">For DepEd–PEKAF, select the required official sequence before starting matches.</small></label></div><button class="btn primary" id="saveMatchFlow">SAVE MATCH FLOW</button></div><div class="info-strip" id="bracketInfo"></div><div class="card bracket-review-card" id="bracketReviewCard"><div class="section-header"><div><h3>PLAYER REVIEW BEFORE BRACKET</h3><p class="muted">Check the registered players, verified weigh-in status, weight, and saved Draw Lots seed before generating the bracket.</p></div><span class="mode-badge" id="bracketReviewBadge">SELECT A CATEGORY</span></div><div id="bracketReviewSummary" class="bracket-review-summary"></div><div class="table-wrap bracket-review-wrap"><table class="data-table bracket-review-table"><thead><tr><th>SEED</th><th>PLAYER</th><th>TEAM / SCHOOL</th><th>WEIGHT</th><th>WEIGH-IN</th></tr></thead><tbody id="bracketReviewBody"><tr><td colspan="5" class="empty">Select a category to review players.</td></tr></tbody></table></div></div><div class="bracket-viewport"><div id="bracketCanvas" class="bracket-canvas"></div></div></div></section>
+<section id="bracketPage" class="page"><div class="content wide"><div class="page-heading"><div><h2>Admin Bracket</h2><p>Generate, regenerate, review BYEs/order, and lock the official elimination bracket. <b>Live scoring is handled from Live Bracket.</b></p></div><div class="button-grid four"><select id="bracketCategory"></select><button class="btn primary" id="generateBracket">GENERATE / REGENERATE</button><button class="btn" id="lockBracket">LOCK BRACKET</button><button class="btn" type="button" id="openBracketsPage">OPEN LIVE BRACKET</button></div></div><div class="card" id="matchFlowCard"><div class="section-header"><div><h3>PEKAF COMBATIVE MATCH FLOW</h3><p class="muted">Controls the order used by Match Queue and TV Display. Bracket advancement remains automatic.</p></div><span id="matchFlowBadge" class="mode-badge">ROUND BY ROUND</span></div><div class="form-grid"><label class="field full">Match Order<select id="matchFlowSelect"><option value="ROUND_CATEGORY">Round by Round • Category Order</option><option value="ROUND_BOYS_FIRST">Round by Round • Boys First</option><option value="ROUND_GIRLS_FIRST">Round by Round • Girls First</option><option value="BOYS_FIRST">Boys First • Then Round</option><option value="GIRLS_FIRST">Girls First • Then Round</option></select><small class="help-text">For DepEd–PEKAF, select the required official sequence before starting matches.</small></label></div><button class="btn primary" id="saveMatchFlow">SAVE MATCH FLOW</button></div><div class="card" id="manualBracketCard"><div class="section-header"><div><h3>CUSTOM / MANUAL BRACKET PLACEMENT</h3><p class="muted">Arrange five verified competitors into the exact fight-diagram structure: one opening match feeds directly to the final, while the other opening match feeds a semifinal against a BYE entrant.</p></div><button class="btn primary" type="button" id="openManualBracket">MANUAL ARRANGE (5 PLAYERS)</button></div><small class="help-text">Available before any match starts. The arrangement and all match UUIDs are saved to Supabase.</small></div><div class="card" id="byeColorCard"><div class="section-header"><div><h3>BYE PLAYER SIDE ASSIGNMENT</h3><p class="muted">Each BYE player can be assigned to the RED or BLUE side of the next-round match. Use the RED / BLUE control on that player’s BYE entry. The opponent and bracket connector will move to the opposite side automatically.</p></div><span class="mode-badge">PER PLAYER</span></div><small class="help-text">Changes are saved to the tournament and reflected in the Live Bracket. Side changes are disabled after the target match has a confirmed result.</small></div><div class="info-strip" id="bracketInfo"></div><div class="card bracket-review-card" id="bracketReviewCard"><div class="section-header"><div><h3>PLAYER REVIEW BEFORE BRACKET</h3><p class="muted">Check the registered players, verified weigh-in status, weight, and saved Draw Lots seed before generating the bracket.</p></div><span class="mode-badge" id="bracketReviewBadge">SELECT A CATEGORY</span></div><div id="bracketReviewSummary" class="bracket-review-summary"></div><div class="table-wrap bracket-review-wrap"><table class="data-table bracket-review-table"><thead><tr><th>SEED</th><th>PLAYER</th><th>TEAM / SCHOOL</th><th>WEIGHT</th><th>WEIGH-IN</th></tr></thead><tbody id="bracketReviewBody"><tr><td colspan="5" class="empty">Select a category to review players.</td></tr></tbody></table></div></div><div class="bracket-viewport"><div id="bracketCanvas" class="bracket-canvas"></div></div></div></section>
 
 <section id="anyoPage" class="page"><div class="content wide anyo-dashboard">
   <div class="page-heading anyo-page-heading"><div><h2>ANYO</h2><p>Select a category to show or hide its performer list.</p></div></div>
@@ -661,7 +662,7 @@ body{font-size:13px}.topbar{height:64px;padding:0 16px;gap:12px}.top-title h1{fo
 <section id="operatorPage" class="page enh-page operator-page"><div class="content wide"><div class="page-heading"><div><h2>Mobile Operator Mode</h2><p>Large controls for phone/tablet tournament operation.</p></div><span class="mode-badge">TOURNAMENT DAY</span></div><div id="operatorStatus" class="operator-status"></div><div class="card"><div class="big-actions"><button class="big-action" id="operatorStart">☷ OPEN MATCH QUEUE</button><button class="big-action green" id="operatorAuto" data-auth-manager>⇄ AUTO ASSIGN COURTS</button><button class="big-action yellow" id="operatorTv">▣ TV DISPLAY</button><button class="big-action red" id="operatorResults">✓ RESULTS</button></div></div><div class="card"><h3>Live Courts</h3><div id="operatorCourts"></div></div></div></section>
 <section id="tvPage" class="page enh-page tv-page"><div class="content wide"><div class="page-heading tv-admin-head"><div><h2>LED WALL / TV DISPLAY</h2><p>Large tournament call board for monitor, projector or LED wall.</p></div><div class="button-grid three"><button class="btn primary" id="tvOpenWindow">OPEN DISPLAY WINDOW</button><button class="btn" id="tvFullscreen">FULLSCREEN</button><button class="btn" id="tvRefresh">REFRESH</button></div></div><div class="tv-display-header"><div><strong id="tvTournamentTitle">RADIUM TOURNAMENT</strong><span id="tvDisplayDate"></span></div><span class="tv-display-clock" id="tvClock"></span></div><div class="tv-shell tv-queue-only"><div class="tv-next tv-next-wide"><div class="tv-next-title"><span>NEXT MATCHES</span><small>UPCOMING ATHLETES — PLEASE BE READY</small></div><div id="tvNext"></div></div></div><div class="tv-ticker"><div class="tv-ticker-track" id="tvTicker">NEXT MATCHES — PLEASE PUT ON YOUR GEAR!</div></div></div></section>
 </main>
-</div><div id="toast"></div><div id="helpModal" class="modal" aria-hidden="true"><div class="modal-card"><div class="section-header"><h2>RADIUM Quick Guide</h2><button class="btn small" id="closeHelp">CLOSE</button></div><ol class="guide-list"><li><b>Setup:</b> tournament details, courts, scoring points, and Official PIN.</li><li><b>Teams:</b> add clubs/schools, then assign players to them.</li><li><b>Registration Import:</b> staff can upload Excel, Word (.docx), or CSV files from different layouts. RADIUM normalizes headers, uses AI-assisted understanding where available, and applies deterministic category rules. Import waits for the cloud tournament state and confirms the save before clearing the preview.</li><li><b>Players:</b> register name, Boys/Girls, age, weight, team, and events.</li><li><b>Categories:</b> use only Combative, Anyo, or Livestick. Anyo uses its division, style, and weapon settings.</li><li><b>Competition:</b> Padded Stick and Livestick use brackets. Anyo scoring is handled by its separate scoreboard.</li><li><b>Results:</b> confirm matches, review the audit log, and export reports.</li><li><b>Backup:</b> use BACKUPS to save persistent snapshots in Supabase before major changes and finals.</li></ol><div class="tip"><b>Workflow:</b> Setup → Teams → Players → Categories → Competition → Results → Reports.</div></div></div><script src="db/supabase-config.js?v=20260922v44"></script><script src="js/supabase-db.js?v=20260922v44"></script>
+</div><div id="toast"></div><div id="manualBracketModal" class="modal" aria-hidden="true"><div class="modal-card"><div class="section-header"><div><h2>MANUAL BRACKET PLACEMENT</h2><p class="muted">Place five competitors into the fight diagram. Each competitor can be selected only once.</p></div><button class="btn small" id="closeManualBracket" type="button">CLOSE</button></div><div class="tip"><b>Bracket structure:</b> Match 1 winner advances directly to the Final. Match 2 winner meets the BYE entrant in the Semifinal. The semifinal winner advances to the Final.</div><div class="form-grid manual-bracket-grid"><label class="field">Match 1 — RED<select id="manualM1Red"></select></label><label class="field">Match 1 — BLUE<select id="manualM1Blue"></select></label><label class="field">Match 2 — RED<select id="manualM2Red"></select></label><label class="field">Match 2 — BLUE<select id="manualM2Blue"></select></label><label class="field full">Semifinal BYE entrant<select id="manualSemiBye"></select></label></div><div class="button-row"><button class="btn primary" id="saveManualBracket" type="button">SAVE MANUAL BRACKET</button><button class="btn" id="cancelManualBracket" type="button">CANCEL</button></div><small class="help-text">This custom template is for exactly five verified competitors. Saving replaces the current unstarted bracket for this category. Started or completed matches are protected.</small></div></div><div id="helpModal" class="modal" aria-hidden="true"><div class="modal-card"><div class="section-header"><h2>RADIUM Quick Guide</h2><button class="btn small" id="closeHelp">CLOSE</button></div><ol class="guide-list"><li><b>Setup:</b> tournament details, courts, scoring points, and Official PIN.</li><li><b>Teams:</b> add clubs/schools, then assign players to them.</li><li><b>Registration Import:</b> staff can upload Excel, Word (.docx), or CSV files from different layouts. RADIUM normalizes headers, uses AI-assisted understanding where available, and applies deterministic category rules. Import waits for the cloud tournament state and confirms the save before clearing the preview.</li><li><b>Players:</b> register name, Boys/Girls, age, weight, team, and events.</li><li><b>Categories:</b> use only Combative, Anyo, or Livestick. Anyo uses its division, style, and weapon settings.</li><li><b>Competition:</b> Padded Stick and Livestick use brackets. Anyo scoring is handled by its separate scoreboard.</li><li><b>Results:</b> confirm matches, review the audit log, and export reports.</li><li><b>Backup:</b> use BACKUPS to save persistent snapshots in Supabase before major changes and finals.</li></ol><div class="tip"><b>Workflow:</b> Setup → Teams → Players → Categories → Competition → Results → Reports.</div></div></div><script src="db/supabase-config.js?v=20260922v44"></script><script src="js/supabase-db.js?v=20260922v44"></script>
 
 <script src="js/auth.js?v=20260922v44"></script>
 <script id="radium-landing-script">
@@ -715,9 +716,10 @@ body{font-size:13px}.topbar{height:64px;padding:0 16px;gap:12px}.top-title h1{fo
   else init();
 })();
 </script>
-<script src="js/bracket.js?v=20261204v109-registration-roster"></script>
+<script src="js/bracket.js?v=20261219v130-bye-bracket-mode-detection"></script>
+<script src="script_17.js?v=20261219v115-bracket-navigation"></script>
 <script src="js/staff-accounting.js?v=20261111courtfix3"></script>
-<script src="js/draw-lots.js?v=20261204v110-draw-input-focus"></script>
+<script src="js/draw-lots.js?v=20261219v128-category-scoped-anyo-roster"></script>
 <script src="js/cloud-sync.js?v=20260930v59"></script>
 <script src="js/bracket-advance-fix.js?v=20261011v88"></script>
 <script src="js/persistent-snapshots.js?v=20260922v44"></script>
@@ -973,328 +975,4 @@ body{font-size:13px}.topbar{height:64px;padding:0 16px;gap:12px}.top-title h1{fo
       body{font-family:Arial,sans-serif;padding:24px;color:#172033}h1{font-size:22px}p{color:#555}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:12px}th{background:#eef2f7} @media print{button{display:none}}
       </style></head><body><h1>${esc(title)}</h1><p>${esc(data.setup.name)} • ${esc(data.setup.date)} • ${esc(data.setup.venue)}</p><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
 
-</body></html>`;
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
-    setTimeout(()=>w.print(),200);
-  }
-  el('printMasterPlayers')?.addEventListener('click',()=>printTable('RADIUM Player Master List',['ID','Player','Division','Age','Weight','Team','Events'],data.players.map(p=>[p.number||p.id,p.name,sexLabel(p.sex),age(p.age ?? p.birth),p.weight,team(p.teamId)?.name||'',Object.entries(p.events||{}).filter(x=>x[1]===true).map(x=>x[0]).join(', ')])));
-  el('exportAllData')?.addEventListener('click',()=>download('RADIUM_Full_Backup_'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(backupPayload(),null,2),'application/json'));
-  // Existing controller's processResult resolves processOneResult at call time, so the wrapper is used automatically.
-  // Initialize mode UI after the main controller has declared its shared state.
-  function finalizeEnhancements(){
-    try{initEnhancements(); if(data.mode==='OFFICIAL')document.body.classList.add('official-mode'); renderControl();}catch(err){console.warn('V8 enhancement initialization deferred:',err)}
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',finalizeEnhancements,{once:true});else setTimeout(finalizeEnhancements,0);
-  // Navigation safety fix: Official Mode must never make Setup/Registration links unclickable.
-  // The tournament lock remains the actual data-edit protection; navigation stays available so
-  // administrators can review Setup, Players, Teams and Categories and exit Official Mode when needed.
-  function repairSetupNavigation(){
-    document.querySelectorAll('.setup-nav .nav-item[data-page]').forEach(btn=>{
-      btn.style.pointerEvents='auto';
-      btn.style.cursor='pointer';
-    });
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',repairSetupNavigation,{once:true});else repairSetupNavigation();
-  window.addEventListener('pageshow',repairSetupNavigation);
-  // Initial page selection is applied by authentication boot after the staff role is known.
-  // Final navigation rebind after enhancement pages were added.
-  document.querySelectorAll('.nav-item[data-page]').forEach(btn=>btn.onclick=function(e){e.preventDefault();enhanceShowPage(btn.dataset.page)});
-  document.querySelectorAll('[data-go]').forEach(btn=>btn.onclick=function(e){e.preventDefault();enhanceShowPage(btn.dataset.go)});
-  window.addEventListener('focus',()=>{try{load();ensureData();renderOperator();renderTV();}catch(e){}});
-})();
-</script>
-
-<script>
-/* RADIUM DATABASE STATUS — Supabase publishable-key aware health check */
-(function(){
-  'use strict';
-  const $=id=>document.getElementById(id);
-  const DASHBOARD='https://supabase.com/dashboard/project/slxwiqpbkkhixjvllsyy';
-  function baseUrl(v){
-    return String(v||'').trim()
-      .replace(/\/+(?:rest\/v1)\/?$/i,'')
-      .replace(/\/+$/,'');
-  }
-  function setStatus(kind,text,supabase,tournament,error){
-    const pill=$('dbStatusPill'), status=$('dbStatusText');
-    if(!pill||!status)return;
-    pill.className='db-status-pill '+(kind==='ok'?'db-ok':kind==='fail'?'db-fail':'db-warn');
-    status.textContent=text;
-    if($('dbSupabaseState'))$('dbSupabaseState').textContent=supabase;
-    if($('dbLastCheck'))$('dbLastCheck').textContent=new Date().toLocaleString();
-    const er=$('dbHealthError');
-    if(er){er.textContent=error||'';er.hidden=!error;er.style.display=error?'block':'none';}
-  }
-  function getConfig(){
-    const cfg=window.RADIUM_SUPABASE_CONFIG||{};
-    return {base:baseUrl(cfg.url), key:String(cfg.anonKey||'').trim()};
-  }
-  async function testDatabase(){
-    setStatus('warn','CHECKING...','Checking server...','Checking...','');
-    const {base,key}=getConfig();
-    if(!base||!key){
-      setStatus('fail','NOT CONFIGURED','Missing configuration','Not checked','Set the Supabase project URL and publishable key in db/supabase-config.js?v=20260905final.');
-      return;
-    }
-    const endpoint=base+'/rest/v1/tournaments?select=id&limit=1';
-    try{
-      // Supabase publishable keys are sent in the apikey header. Do NOT send a
-      // publishable key as a Bearer token; it is not a JWT access token.
-      const headers={apikey:key,Accept:'application/json'};
-      const res=await fetch(endpoint,{method:'GET',headers,cache:'no-store',credentials:'omit'});
-      const body=await res.text();
-      let data=null; try{data=body?JSON.parse(body):null;}catch(_){ }
-      if(!res.ok){
-        const detail=(data&&(data.message||data.error_description||data.hint||data.error))||body||('HTTP '+res.status);
-        if(res.status===401||res.status===403){
-          setStatus('warn','SUPABASE REACHABLE','Server connected','Access restricted',
-            'HTTP '+res.status+': '+detail+'\n\nThe Supabase server is reachable, but the current browser key/session cannot read public.tournaments. Sign in through RADIUM or add the appropriate RLS policy.');
-        }else{
-          setStatus('fail','DATABASE ERROR','Server responded','HTTP '+res.status,
-            'Request URL: '+endpoint+'\n'+detail);
-        }
-        return;
-      }
-      setStatus('ok','DATABASE CONNECTED','Connected','Tournament table readable',
-        Array.isArray(data)&&data.length ? 'Tournament service connection verified. At least one tournament record is visible.' : 'Tournament service connection verified. No saved tournament rows are currently visible.');
-    }catch(e){
-      setStatus('fail','DATABASE ERROR','Connection failed','Request failed',
-        (e&&e.message?e.message:String(e))+'\n\nRequest URL: '+endpoint+'\n\nIf the page is loaded from the Android HTTP server, check that Chrome allows the request and that the Supabase project is online.');
-    }
-  }
-  function init(){
-    const btn=$('testDatabaseBtn');
-    if(btn){btn.onclick=testDatabase;}
-    const open=$('openSupabaseBtn');
-    if(open)open.onclick=()=>window.open(DASHBOARD,'_blank','noopener');
-    testDatabase();
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
-  else setTimeout(init,50);
-  window.radiumTestDatabase=testDatabase;
-})();
-</script>
-
-<script>
-/* RADIUM FINAL NAVIGATION PATCH
-   The group headers use delegated capture handling so Setup & Registration and
-   Competition remain reliably collapsible even if another module rebinds nav items. */
-(function(){
-  'use strict';
-  function applySavedNavState(){
-    document.querySelectorAll('.nav-group[data-nav-state-ready]').forEach(function(g){g.removeAttribute('data-nav-state-ready')});
-    document.querySelectorAll('.nav-group-toggle[data-nav-group]').forEach(function(btn){
-      var cls=btn.getAttribute('data-nav-group');
-      var group=document.querySelector('.nav-group.'+cls);
-      if(!group)return;
-      var saved=null;
-      saved=storageGet('RADIUM_NAV_COLLAPSED_'+cls);
-      if(saved==='1') group.classList.add('collapsed');
-      else if(saved==='0') group.classList.remove('collapsed');
-      btn.setAttribute('aria-expanded',String(!group.classList.contains('collapsed')));
-      group.setAttribute('data-nav-state-ready','1');
-    });
-  }
-  function toggleGroup(btn){
-    var cls=btn.getAttribute('data-nav-group');
-    if(!cls)return;
-    var group=document.querySelector('.nav-group.'+cls);
-    if(!group)return;
-    var collapsed=!group.classList.contains('collapsed');
-    group.classList.toggle('collapsed',collapsed);
-    btn.setAttribute('aria-expanded',String(!collapsed));
-    storageSet('RADIUM_NAV_COLLAPSED_'+cls,collapsed?'1':'0');
-  }
-  document.addEventListener('click',function(e){
-    var btn=e.target && e.target.closest ? e.target.closest('.nav-group-toggle') : null;
-    if(!btn)return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-    toggleGroup(btn);
-  },true);
-  function init(){applySavedNavState();}
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
-  else init();
-  window.addEventListener('pageshow',applySavedNavState);
-})();
-</script>
-<script>
-/* RADIUM DATA ISOLATION / DELETE CONTROLS */
-(function(){
-  function clearLocalCurrent(){ /* Supabase-only mode: there is no local tournament store to clear. */ }
-  function finishReload(message){alert(message);window.location.replace(window.location.pathname+'?reset='+Date.now());}
-  async function deleteCurrent(e){
-    if(e){e.preventDefault();e.stopImmediatePropagation();e.stopPropagation();}
-    if(window.RADIUM_AUTH?.isAdmin && !window.RADIUM_AUTH.isAdmin()){alert('Admin account required. Please sign in as ADMIN.');return false;}
-    const id=window.RADIUM_CLOUD?.getId?.()||'';
-    if(!id){clearLocalCurrent();finishReload('No active tournament. No local tournament data exists in Supabase-only mode.');return false;}
-    if(!confirm('DELETE CURRENT TOURNAMENT?\n\nThis permanently removes the selected tournament from the RADIUM Tournament Service and its isolated local data folder. Players, matches, results, history, Anyo scores, audit logs and all related records will be deleted.\n\nThis cannot be undone.'))return false;
-    if(String(prompt('Type DELETE to confirm.')||'').trim().toUpperCase()!=='DELETE'){alert('Delete cancelled.');return false;}
-    try{const ok=await window.RADIUM_CLOUD.deleteTournament(id);if(!ok)throw new Error('Cloud deletion failed.');clearLocalCurrent();finishReload('Current tournament deleted from the RADIUM Tournament Service.');}catch(err){alert('Could not delete current tournament. '+(err?.message||err));}
-    return false;
-  }
-  async function deleteAll(e){
-    if(e){e.preventDefault();e.stopImmediatePropagation();e.stopPropagation();}
-    if(window.RADIUM_AUTH?.isAdmin && !window.RADIUM_AUTH.isAdmin()){alert('Admin account required. Please sign in as ADMIN.');return false;}
-    if(!confirm('DELETE ALL TOURNAMENT DATA?\n\nThis permanently removes EVERY RADIUM tournament from Supabase, including players, teams, categories, brackets, matches, results, history, Anyo scores, medals and audit logs.\n\nThis cannot be undone.'))return false;
-    if(String(prompt('Type DELETE ALL to confirm.')||'').trim().toUpperCase()!=='DELETE ALL'){alert('Delete cancelled.');return false;}
-    try{const ok=await window.RADIUM_CLOUD.deleteAllTournaments();if(!ok)throw new Error('Cloud deletion failed.');finishReload('ALL RADIUM tournament data was deleted from the RADIUM Tournament Service.');}catch(err){alert('Could not delete all tournament data. '+(err?.message||err));}
-    return false;
-  }
-  function bind(){
-    const current=document.getElementById('resetTournamentBtn'),all=document.getElementById('resetAllBtn');
-    if(current){current.type='button';current.onclick=deleteCurrent;current.style.touchAction='manipulation';}
-    if(all){all.type='button';all.onclick=deleteAll;all.style.touchAction='manipulation';}
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
-  window.addEventListener('load',bind);window.addEventListener('pageshow',bind);
-})();
-</script>
-
-<script>
-(function(){
-  function openSupabaseBracketDisplay(){
-    try{
-      var id='';
-      if(window.RADIUM_CLOUD && typeof window.RADIUM_CLOUD.getId==='function') id=window.RADIUM_CLOUD.getId()||'';
-      var url='bracket-display.html';
-      if(id) url+='?tournament='+encodeURIComponent(id)+'&role='+encodeURIComponent(String(window.RADIUM_AUTH?.role||''));
-      var w=window.open(url,'RADIUM_BRACKET_DISPLAY');
-      if(!w) window.location.href=url;
-      else { try{w.focus();}catch(e){} }
-    }catch(e){
-      window.open('bracket-display.html','RADIUM_BRACKET_DISPLAY');
-    }
-  }
-  window.openSupabaseBracketDisplay=openSupabaseBracketDisplay;
-  document.addEventListener('DOMContentLoaded',function(){
-    // BRACKETS opens the authoritative Live Bracket for Table Officials;
-    // Admin/Tournament Manager retain the dashboard button for the same live view.
-    ['openBracketsNav','openBracketsDashboard'].forEach(function(id){
-      var b=document.getElementById(id);
-      if(b) b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();
-        if(window.RADIUM_AUTH?.isOfficial?.()) openSupabaseBracketDisplay();
-        else showPage('bracketPage');
-      });
-    });
-    var display=document.getElementById('openBracketsPage');
-    if(display) display.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();openSupabaseBracketDisplay();});
-  });
-})();
-</script>
-<script id="v31-enhancements">
-(function(){
- const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
- function state(){return window.RADIUM_STATE?.()||window.__RADIUM_DATA||{};}
- async function cloudAssignments(){const tid=window.RADIUM_CLOUD?.getId?.();if(!tid||!window.RADIUM_DB)throw new Error('Select a tournament and connect to the database first.');const r=await window.RADIUM_DB.select('category_court_assignments',{select:'id,tournament_id,category_id,court_id,active,assigned_at,updated_at',eq:{tournament_id:tid}});if(r.error)throw r.error;return r.data||[]}
- async function saveCategoryCourt(categoryId,courtId,tid,rows,courts){
-  const court=courts.find(x=>String(x.id)===String(courtId));
-  if(!court)throw new Error('Selected court is no longer active. Refresh and try again.');
-  const prior=rows.filter(x=>String(x.category_id)===String(categoryId)).sort((a,b)=>new Date(b.updated_at||b.assigned_at||0)-new Date(a.updated_at||a.assigned_at||0));
-  const payload={court_id:court.id,active:true,updated_at:new Date().toISOString(),assigned_by:window.RADIUM_AUTH?.user?.id||null};
-  let saved;
-  if(prior.length){saved=await window.RADIUM_DB.update('category_court_assignments',payload,{id:prior[0].id});if(saved.error)throw saved.error;for(const duplicate of prior.slice(1)){const off=await window.RADIUM_DB.update('category_court_assignments',{active:false,updated_at:new Date().toISOString()},{id:duplicate.id});if(off.error)throw off.error}}
-  else{saved=await window.RADIUM_DB.insert('category_court_assignments',{tournament_id:tid,category_id:categoryId,...payload});if(saved.error)throw saved.error}
-  const verify=await window.RADIUM_DB.select('category_court_assignments',{select:'id,tournament_id,category_id,court_id,active,assigned_at,updated_at',eq:{tournament_id:tid,category_id:categoryId,active:true}});
-  if(verify.error)throw verify.error;
-  if(!(verify.data||[]).some(x=>String(x.court_id)===String(court.id)))throw new Error('The database did not confirm the saved court assignment.');
-  await propagateCategoryCourt(categoryId,court.id);
-  return court;
- }
- async function renderAssignments(){
-  const host=$('v31CategoryAssignments');if(!host)return;host.innerHTML='<div class="empty">Loading saved courts and assignments…</div>';
-  try{
-   const tid=window.RADIUM_CLOUD?.getId?.();if(!tid)throw new Error('Select a tournament first.');
-   const [catResult,cr,rows]=await Promise.all([window.RADIUM_DB.select('categories',{select:'id,name,event_type,gender,event_number,judges,preset,division,style,weapon,age_min,age_max,status',eq:{tournament_id:tid}}),window.RADIUM_DB.select('courts',{select:'id,court_number,name,active',eq:{tournament_id:tid,active:true},order:{column:'court_number',ascending:true}}),cloudAssignments()]);
-   if(catResult.error)throw catResult.error;if(cr.error)throw cr.error;
-   const cloudCats=catResult.data||[],cats=window.RADIUM_SORT_CATEGORIES?window.RADIUM_SORT_CATEGORIES(cloudCats):cloudCats,courts=cr.data||[];
-   if(!courts.length){host.innerHTML='<div class="empty">No active courts are saved for this tournament. Save the tournament court setup first.</div>';return}
-   if(!cats.length){host.innerHTML='<div class="empty">Create categories first.</div>';return}
-   const map=new Map();for(const a of rows.filter(x=>x.active!==false).sort((a,b)=>new Date(b.updated_at||b.assigned_at||0)-new Date(a.updated_at||a.assigned_at||0)))if(!map.has(String(a.category_id)))map.set(String(a.category_id),a);
-   const courtOptions=courts.map(x=>`<option value="${esc(x.id)}">${esc(x.name||('COURT '+x.court_number))}</option>`).join('');
-   host.innerHTML=`<div class="v31-bulk-toolbar"><div class="v31-bulk-head"><strong>⚡ Bulk Court Assignment</strong><div class="v31-bulk-actions"><button type="button" data-v31-select-all>✓ Select All</button><button type="button" data-v31-select-unassigned>▱ Select Unassigned</button><button type="button" class="clear" data-v31-clear-selection>Clear Selection</button></div></div><div class="v31-bulk-controls"><strong>Selected Categories: <span class="v31-bulk-count" data-v31-selected-count>0 selected</span></strong><label for="v31BulkCourt"><b>Assign to:</b></label><select id="v31BulkCourt"><option value="">Choose court…</option>${courtOptions}</select><button type="button" class="v31-bulk-assign" data-v31-bulk-assign>✓ Assign Selected to Court</button></div></div>`+cats.map(c=>{const a=map.get(String(c.id));return `<div class="v31-court-card"><input class="v31-court-check" type="checkbox" aria-label="Select ${esc(c.name)}" data-v31-select="${esc(c.id)}"><b style="min-width:0;flex:1">${esc(c.name)}</b><select data-v31-cat="${esc(c.id)}"><option value="">No court</option>${courts.map(x=>`<option value="${esc(x.id)}" ${String(a?.court_id||'')===String(x.id)?'selected':''}>${esc(x.name||('COURT '+x.court_number))}</option>`).join('')}</select><button class="btn small primary" data-v31-assign="${esc(c.id)}">SAVE COURT</button></div>`}).join('');
-   const updateSelection=()=>{const checks=[...host.querySelectorAll('[data-v31-select]')];const count=checks.filter(x=>x.checked).length;const label=host.querySelector('[data-v31-selected-count]');if(label)label.textContent=count+' selected';checks.forEach(x=>x.closest('.v31-court-card')?.classList.toggle('v31-selected',x.checked));};
-   host.querySelectorAll('[data-v31-select]').forEach(x=>x.addEventListener('change',updateSelection));
-   host.querySelector('[data-v31-select-all]')?.addEventListener('click',()=>{host.querySelectorAll('[data-v31-select]').forEach(x=>x.checked=true);updateSelection()});
-   host.querySelector('[data-v31-select-unassigned]')?.addEventListener('click',()=>{host.querySelectorAll('[data-v31-select]').forEach(x=>x.checked=!map.has(String(x.dataset.v31Select)));updateSelection()});
-   host.querySelector('[data-v31-clear-selection]')?.addEventListener('click',()=>{host.querySelectorAll('[data-v31-select]').forEach(x=>x.checked=false);updateSelection()});
-   host.querySelector('[data-v31-bulk-assign]')?.addEventListener('click',async e=>{
-    const btn=e.currentTarget,ids=[...host.querySelectorAll('[data-v31-select]:checked')].map(x=>x.dataset.v31Select),courtId=$('v31BulkCourt')?.value||'';
-    if(!ids.length)return alert('Select at least one category.');if(!courtId)return alert('Choose a court to assign.');
-    if(!confirm(`Assign ${ids.length} selected categor${ids.length===1?'y':'ies'} to ${courts.find(x=>String(x.id)===String(courtId))?.name||'the selected court'}?`))return;
-    btn.disabled=true;let success=0;const failures=[];
-    try{for(const cid of ids){try{await saveCategoryCourt(cid,courtId,tid,rows,courts);success++}catch(err){failures.push({id:cid,error:err?.message||String(err)})}}
-      await renderAssignments();
-      if(failures.length)alert(`${success} categor${success===1?'y':'ies'} assigned and verified. ${failures.length} failed. Please retry the failed categories individually.\n\n${failures.map(x=>x.error).join('\n')}`);
-      else alert(`${success} categor${success===1?'y':'ies'} assigned and verified successfully.`);
-    }catch(err){console.error('Bulk court assignment failed:',err);alert('Bulk assignment encountered an error. '+(err?.message||err))}finally{btn.disabled=false}
-   });
-   host.querySelectorAll('[data-v31-assign]').forEach(btn=>btn.onclick=async()=>{const cid=btn.dataset.v31Assign,sel=host.querySelector(`[data-v31-cat="${cid}"]`),courtId=sel?.value||'';if(!courtId)return alert('Select a court first.');try{btn.disabled=true;await saveCategoryCourt(cid,courtId,tid,rows,courts);await renderAssignments();const refreshed=host.querySelector(`[data-v31-cat="${cid}"]`);if(!refreshed||String(refreshed.value)!==String(courtId))throw new Error('The assignment was saved, but the category list did not reload the saved court. Please refresh the page and contact support if it repeats.');alert('Court assignment saved and verified.');}catch(e){console.error('Category court save failed:',e);alert('Court assignment was not confirmed. '+(e?.message||e))}finally{btn.disabled=false}});
-  }catch(e){console.error('Court assignment load failed:',e);host.innerHTML=`<div class="empty error">Unable to load court assignments: ${esc(e?.message||e)}</div>`}
- }
- async function propagateCategoryCourt(categoryId,courtId){const tid=window.RADIUM_CLOUD?.getId?.();if(!tid)return;const d=state(),cat=(d.categories||[]).find(c=>String(c.id)===String(categoryId));if(cat?.event==='Arnis Anyo')return;const r=await window.RADIUM_DB.select('matches',{select:'id,status',eq:{tournament_id:tid,category_id:categoryId}});if(r.error)throw r.error;for(const m of r.data||[]){if(['LIVE','COMPLETED','CANCELLED'].includes(String(m.status).toUpperCase()))continue;const u=await window.RADIUM_DB.update('matches',{court_id:courtId,updated_at:new Date().toISOString()},{id:m.id});if(u.error)throw u.error}}
- async function loadCourtsMap(){const tid=window.RADIUM_CLOUD?.getId?.();if(!tid||!window.RADIUM_DB)return;const r=await window.RADIUM_DB.select('courts',{select:'id,court_number,name,active',eq:{tournament_id:tid,active:true}});if(r.error)throw r.error;state().__v31Courts=r.data||[]}
- function globalSearch(){const input=document.querySelector('.top-search input');if(!input||input.dataset.v31Bound)return;input.dataset.v31Bound='1';let timer;const run=()=>{clearTimeout(timer);timer=setTimeout(()=>{const q=input.value.trim().toLowerCase();if(!q)return;const d=state(),role=String(window.RADIUM_AUTH?.role||'').toUpperCase(),allowPlayer=role!=='TABLE_OFFICIAL',hits=[];for(const p of d.players||[])if(allowPlayer&&((p.name||'').toLowerCase().includes(q)||(p.number||'').toLowerCase().includes(q)))hits.push('PLAYER: '+p.name);for(const t of d.teams||[])if((t.name||'').toLowerCase().includes(q))hits.push('TEAM: '+t.name);for(const c of d.categories||[])if((c.name||'').toLowerCase().includes(q))hits.push('CATEGORY: '+c.name);const box=$('v31SearchResults')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'v31SearchResults'}));box.style.cssText='position:fixed;right:18px;top:58px;z-index:99999;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px;min-width:280px;max-width:420px;box-shadow:0 12px 30px rgba(0,0,0,.18)';box.innerHTML=hits.slice(0,12).map(x=>`<div style="padding:6px 8px">${esc(x)}</div>`).join('')||'<div style="padding:8px">No matching records.</div>'},150)};input.addEventListener('input',run);input.addEventListener('keydown',e=>{if(e.key==='Escape'){input.value='';$('v31SearchResults')?.remove()}});document.addEventListener('click',e=>{if(!e.target.closest('.top-search')&&!e.target.closest('#v31SearchResults'))$('v31SearchResults')?.remove()})}
- async function teamAttendance(){const host=$('v31TeamAttendance'),tid=window.RADIUM_CLOUD?.getId?.();if(!host||!tid||!window.RADIUM_DB)return;const d=state(),teams=d.teams||[],r=await window.RADIUM_DB.select('team_participations',{select:'id,team_id,status,notes',eq:{tournament_id:tid}});if(r.error){console.warn(r.error);return}const map=new Map((r.data||[]).map(x=>[String(x.team_id),x]));host.innerHTML=teams.map(t=>{const x=map.get(String(t.id));return `<div class="v31-court-card"><b style="flex:1">${esc(t.name)}</b><select data-att="${esc(t.id)}"><option value="EXPECTED" ${!x||x.status==='EXPECTED'?'selected':''}>EXPECTED</option><option value="PRESENT" ${x?.status==='PRESENT'?'selected':''}>PRESENT</option><option value="NO_SHOW" ${x?.status==='NO_SHOW'?'selected':''}>NO SHOW</option></select><button class="btn small primary" data-att-save="${esc(t.id)}">SAVE</button></div>`}).join('')||'<div class="empty">No teams yet.</div>';host.querySelectorAll('[data-att-save]').forEach(b=>b.onclick=async()=>{const id=b.dataset.attSave,status=host.querySelector(`[data-att="${id}"]`).value;if(status==='NO_SHOW'&&!confirm('Mark this team as NO SHOW? Active registrations for this team will also be marked NO SHOW.'))return;const x=map.get(String(id));const rr=x?await window.RADIUM_DB.update('team_participations',{status,marked_by:window.RADIUM_AUTH?.user?.id||null,marked_at:new Date().toISOString()},{id:x.id}):await window.RADIUM_DB.insert('team_participations',{tournament_id:tid,team_id:id,status,marked_by:window.RADIUM_AUTH?.user?.id||null,marked_at:new Date().toISOString()});if(rr.error)return alert('Unable to save team attendance. '+rr.error.message);if(status==='NO_SHOW'){const ur=await window.RADIUM_DB.update('category_registrations',{status:'NO_SHOW'},{tournament_id:tid,team_id:id,status:'ACTIVE'});if(ur.error)return alert('Attendance saved, but registrations could not be updated. '+ur.error.message)}alert('Team attendance saved.');teamAttendance();window.RADIUM_V26?.renderAccounting?.()})}
- document.addEventListener('DOMContentLoaded',()=>{globalSearch();setTimeout(async()=>{try{await loadCourtsMap();await renderAssignments();teamAttendance()}catch(e){console.warn(e)}},1200)});
- document.addEventListener('radium-auth-ready',()=>setTimeout(async()=>{try{await loadCourtsMap();globalSearch();await renderAssignments();teamAttendance()}catch(e){console.warn(e)}},800));
- document.addEventListener('click',e=>{if(e.target.closest('[data-page="categoriesPage"]'))setTimeout(renderAssignments,300);if(e.target.closest('[data-page="accountingPage"]'))setTimeout(teamAttendance,400)});
- window.RADIUM_V31={renderAssignments,teamAttendance,propagateCategoryCourt};
-})();
-</script><style>
-/* V98: ensure the selected Players tab is the only visible panel */
-#playersPage [data-player-tab-panel][hidden]{display:none!important}
-#playersPage .player-workspace-tabs{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
-#playersPage .player-masterlist-filters{display:grid;grid-template-columns:repeat(2,minmax(180px,1fr));gap:12px;margin-bottom:14px}
-#playersPage .player-registered-category{display:inline-block;margin:2px 4px 2px 0;padding:3px 7px;border-radius:12px;background:#eaf2ff;color:#174ea6;font-size:12px;line-height:1.35;white-space:normal}
-#playersPage .player-registered-category.anyo{background:#e7f7ed;color:#146c43}
-#playersPage .player-registered-category.combative{background:#e8efff;color:#174ea6}
-@media(max-width:700px){#playersPage .player-masterlist-filters{grid-template-columns:1fr}}
-</style>
-<script>
-(()=>{
- const $=id=>document.getElementById(id);
- const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- function getState(){try{return window.RADIUM_STATE?.()||window.RADIUM_APP_STATE||window.appState||{}}catch(e){return {}}}
- const val=(o,...keys)=>{for(const k of keys)if(o?.[k]!==undefined&&o[k]!==null&&o[k]!=='')return o[k];return ''};
- function list(s){return Array.isArray(s)?s:[]}
- function registrations(d,p){const regs=list(d.categoryRegistrations||d.category_registrations||d.registrations);const cats=list(d.categories);const pid=String(val(p,'id','playerId','player_id'));return regs.filter(r=>String(val(r,'playerId','player_id'))===pid&&!/CANCEL|DELETE|WITHDRAW/i.test(String(val(r,'status')||'ACTIVE'))).map(r=>({r,c:cats.find(c=>String(c.id)===String(val(r,'categoryId','category_id')))})).filter(x=>x.c)}
- function teamName(d,p){const id=String(val(p,'teamId','team_id'));const t=list(d.teams).find(x=>String(x.id)===id);return String(val(p,'teamName','team_name','team','school')||t?.name||'Unassigned')}
- function eventType(c){const x=String(val(c,'event_type','eventType','event','type')).toLowerCase();return x.includes('anyo')||String(val(c,'division','style','weapon','name')).toLowerCase().match(/anyo|espada y daga|single weapon|double weapon/)?'ANYO':'COMBATIVE'}
- function categoryLabel(c){return String(val(c,'name','category_name','title')||[val(c,'division'),val(c,'weight_class'),val(c,'style'),val(c,'weapon')].filter(Boolean).join(' '))}
- function sortCat(a,b){const x=categoryLabel(a.c).toLowerCase(),y=categoryLabel(b.c).toLowerCase();const rank=t=>/pinweight|penweight/.test(t)?0:/bantam/.test(t)?1:/feather/.test(t)?2:/extra\s*light/.test(t)?3:/half\s*light/.test(t)?4:/single weapon/.test(t)?5:/double weapon/.test(t)?6:/espada\s*y\s*daga/.test(t)?7:8;return rank(x)-rank(y)||x.localeCompare(y)}
- function render(){const body=$('playersTable');if(!body)return;const d=getState(),players=list(d.players);if(!players.length){body.innerHTML='<tr><td colspan="9" class="empty">No player records are available for the selected tournament.</td></tr>';return}
- const tf=$('playerTeamFilter')?.value||'',ef=$('playerEventFilter')?.value||'ALL',q=($('playerSearch')?.value||'').trim().toLowerCase();
- const teams=[...new Set(players.map(p=>teamName(d,p)).filter(x=>x&&x!=='Unassigned'))].sort((a,b)=>a.localeCompare(b));const sel=$('playerTeamFilter');if(sel){const old=sel.value;sel.innerHTML='<option value="">ALL TEAMS</option>'+teams.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');if(teams.includes(old))sel.value=old}
- const rows=players.map((p,i)=>{const regs=registrations(d,p).sort(sortCat);const anyo=regs.filter(x=>eventType(x.c)==='ANYO'),combat=regs.filter(x=>eventType(x.c)!=='ANYO');const team=teamName(d,p),name=String(val(p,'name','fullName','full_name')||[val(p,'first_name','firstName'),val(p,'middle_name','middleName'),val(p,'last_name','lastName')].filter(Boolean).join(' '));const id=String(val(p,'id','playerId','player_id'));const sex=String(val(p,'sex','gender')||'—');const age=val(p,'age','competitionAge','competition_age')||'—';const weight=val(p,'weight','weightKg','weight_kg')||'—';const catsText=regs.map(x=>categoryLabel(x.c)+' '+String(val(x.c,'division','style','weapon'))).join(' ');const searchable=[name,id,team,sex,age,catsText].join(' ').toLowerCase();const eventOk=ef==='ALL'||(ef==='ANYO'&&anyo.length)||(ef==='COMBATIVE'&&combat.length)||(ef==='BOTH'&&anyo.length&&combat.length)||(ef==='NONE'&&!regs.length);const show=(!tf||team===tf)&&eventOk&&(!q||searchable.includes(q));
- const catHtml=(arr,kind)=>arr.length?arr.map(x=>`<span class="player-registered-category ${kind}">${esc(categoryLabel(x.c))}${val(x.c,'division')?` · ${esc(val(x.c,'division'))}`:''}${val(x.c,'weight_range','weightRange','weight_class')?` · ${esc(val(x.c,'weight_range','weightRange','weight_class'))}`:''}</span>`).join(''):`<span class="muted">${regs.length?'—':'Not registered'}</span>`;
- return `<tr data-player-id="${esc(id)}" ${show?'':'hidden'}><td>${esc(val(p,'number','playerNumber')||i+1)}</td><td><strong>${esc(name||'Unnamed player')}</strong><br><small>${esc(val(p,'number','playerNumber','player_id')||id)}</small></td><td>${esc(sex)}</td><td>${esc(age)}</td><td>${esc(weight)}</td><td>${esc(team)}</td><td>${regs.length?'Registered':'Not registered'}</td><td><div><b>Anyo</b><br>${catHtml(anyo,'anyo')}</div><div style="margin-top:5px"><b>Combative</b><br>${catHtml(combat,'combative')}</div></td><td><button type="button" class="btn small" data-view-player="${esc(id)}">VIEW</button></td></tr>`}).join('');body.innerHTML=rows||'<tr><td colspan="9" class="empty">No players found.</td></tr>';
- }
- function setTab(tab){document.querySelectorAll('#playersPage [data-player-tab-panel]').forEach(el=>{el.hidden=el.dataset.playerTabPanel!==tab});document.querySelectorAll('#playersPage [data-player-tab]').forEach(b=>{const active=b.dataset.playerTab===tab;b.classList.toggle('active',active);b.classList.toggle('primary',active);b.setAttribute('aria-selected',String(active))})}
- document.addEventListener('click',e=>{const b=e.target.closest('#playersPage [data-player-tab]');if(b)setTab(b.dataset.playerTab)});
- ['playerTeamFilter','playerEventFilter'].forEach(id=>$(id)?.addEventListener('change',render));$('playerSearch')?.addEventListener('input',render);
- document.addEventListener('click',e=>{const b=e.target.closest('[data-view-player]');if(!b)return;const p=list(getState().players).find(x=>String(val(x,'id','playerId','player_id'))===b.dataset.viewPlayer);if(!p)return;const form=$('playerId');if(form){form.value=val(p,'id','playerId','player_id');['pId','pName','pNick','pSeed','pSex','pAge','pWeight','pTeam','pCoach','pPhoto'].forEach(id=>{const el=$(id);if(!el)return;const m={pId:['number','player_number','id'],pName:['name','full_name','fullName'],pNick:['nickname','nick'],pSeed:['seed'],pSex:['sex','gender'],pAge:['age'],pWeight:['weight','weight_kg'],pTeam:['teamId','team_id'],pCoach:['coach'],pPhoto:['photo','photo_url']};el.value=val(p,...(m[id]||[]))});setTab('registration');$('pName')?.focus()}});
- function init(){setTab('masterlist');render();setInterval(render,2500)}
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-})();
-</script>
-
-<script id="categoryTabsController">
-(function(){
- function activateCategoryTab(name){
-  const page=document.getElementById('categoriesPage');if(!page)return;
-  page.querySelectorAll('[data-category-tab]').forEach(btn=>{const active=btn.dataset.categoryTab===name;btn.classList.toggle('active',active);btn.setAttribute('aria-selected',active?'true':'false')});
-  page.querySelectorAll('[data-category-panel]').forEach(panel=>{panel.hidden=panel.dataset.categoryPanel!==name});
-  if(name==='list'&&typeof window.renderCategoriesList==='function')window.renderCategoriesList();
-  if(name==='courts'&&window.RADIUM_V31?.renderAssignments)window.RADIUM_V31.renderAssignments();
- }
- document.addEventListener('click',function(e){const btn=e.target.closest('#categoriesPage [data-category-tab]');if(btn){e.preventDefault();activateCategoryTab(btn.dataset.categoryTab)}});
- window.RADIUMActivateCategoryTab=activateCategoryTab;
- function init(){activateCategoryTab('create')}
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-})();
-</script>
 </body></html>
