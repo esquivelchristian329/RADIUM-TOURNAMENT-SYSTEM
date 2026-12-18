@@ -19,14 +19,22 @@
   }
   function categories(){const d=state();return d?(d.categories||[]).filter(c=>isDepEdTournament()&&(isAnyo(c)||isCombative(c))):[];}
   function categoryDivision(c){
-    // DepEd-PEKAF Combative is a secondary/high-school-only event.
-    // Do not infer its division from the category name because the official
-    // category names (e.g. Boys 12–17 / weight classes) do not contain
-    // the word "Secondary". Anyo categories still use their explicit
-    // Elementary/Secondary naming.
+    // DepEd-PEKAF Combative categories are Secondary-only.
     if(isDepEdTournament() && isCombative(c)) return 'Secondary';
-    const n=String(c?.name||'').toLowerCase();
-    return n.includes('secondary')?'Secondary':'Elementary';
+
+    // Anyo presets carry their school level in preset metadata. Use that
+    // before the age-range fallback because category display names can omit it.
+    const preset=String(c?.preset||c?.preset_id||'').toLowerCase();
+    const name=String(c?.name||'').toLowerCase();
+    if(/\belementary\b/.test(preset+' '+name)) return 'Elementary';
+    if(/\bsecondary\b/.test(preset+' '+name)) return 'Secondary';
+
+    const minRaw=c?.ageFrom??c?.age_min, maxRaw=c?.ageTo??c?.age_max;
+    const min=Number(minRaw), max=Number(maxRaw);
+    if(Number.isFinite(max)&&max>0&&max<=12) return 'Elementary';
+    if(Number.isFinite(min)&&min>=13) return 'Secondary';
+    if(Number.isFinite(max)&&max>12) return 'Secondary';
+    return 'Elementary';
   }
   function weaponRank(c){return ({'Single Weapon':1,'Double Weapon':2,'Espada y Daga':3,'Espada y Saga':3})[String(c?.weapon||'')]||99;}
   function sortedCategories(list){return [...list].sort((a,b)=>{const da=categoryDivision(a),db=categoryDivision(b);if(da!==db)return da==='Elementary'?-1:1;const wa=weaponRank(a),wb=weaponRank(b);if(wa!==wb)return wa-wb;return String(a.name||'').localeCompare(String(b.name||''));});}
@@ -59,7 +67,7 @@
     const d=state();const ids=new Set(),entryByPlayer=new Map();
     if(!d)return {ids,entryByPlayer};
     const inactive=new Set(['CANCELLED','DELETED','WITHDRAWN','NO_SHOW','NO SHOW']);
-    const entries=(d.anyoEntries||[]).filter(e=>String(e.categoryId)===String(c.id)&&String(e.type||'Individual')==='Individual'&&!inactive.has(String(e.status||'ACTIVE').toUpperCase()));
+    const entries=(d.anyoEntries||[]).filter(e=>String(e.categoryId??e.category_id)===String(c.id)&&String(e.type||'Individual')==='Individual'&&!inactive.has(String(e.status||'ACTIVE').toUpperCase()));
     const entriesById=new Map(entries.map(e=>[String(e.id),e]));
     const registrations=(d.registrations||[]).filter(r=>String(r.categoryId??r.category_id)===String(c.id)&&!inactive.has(String(r.status||'ACTIVE').toUpperCase()));
     for(const r of registrations){
@@ -84,8 +92,10 @@
         for(const p of d.players||[]){
           const pid=String(p.id);
           const explicitlyRegistered=registeredIds.has(pid);
-          const legacyRegistered=p.events?.anyoIndividual===true;
-          if(!explicitlyRegistered&&!legacyRegistered)continue;
+          // The old anyoIndividual flag is tournament-wide, not category-specific.
+          // Using it here leaks Elementary athletes into Secondary (and vice versa).
+          // Draw Lots must include only athletes registered to this exact category.
+          if(!explicitlyRegistered)continue;
           if(!anyoAgeOK(p,c)|| (c.sex&&c.sex!=='Mixed'&&c.sex!==(p.sex||p.gender)))continue;
           let e=roster.entryByPlayer.get(pid);
           if(!e)e=(d.anyoEntries||[]).find(x=>String(x.categoryId)===String(c.id)&&String(x.type||'Individual')==='Individual'&&(x.memberIds||[]).some(id=>String(id)===pid)&&!['DELETED','WITHDRAWN','CANCELLED'].includes(String(x.status||'ACTIVE').toUpperCase()));
@@ -98,14 +108,14 @@
             const wantedStyle=String(c.anyoStyle||'Traditional');
             const wantedWeapon=String(c.anyoWeapon||'Any');
             if(entryStyle!==wantedStyle||(wantedWeapon!=='Any'&&entryWeapon!==wantedWeapon))continue;
-          }else if(!explicitlyRegistered&&!anyoComboOK(p,c,'Individual'))continue;
+          }
           if(!e)e={id:`tmp-${c.id}-${p.id}`,memberIds:[p.id],number:p.number||p.id,style:c.anyoStyle||'Traditional',weapon:c.anyoWeapon||'Any'};
           const cs=p.categorySeeds?.[c.id]||{};
           rows.push({kind:'player',id:p.id,name:p.name,teamId:p.teamId||'',draw:Number.isFinite(Number(e.drawOrder))?Number(e.drawOrder):(Number.isFinite(Number(cs.drawNumber))?Number(cs.drawNumber):null),player:p,entry:e});
         }
         return rows;
       }
-      return (d.anyoEntries||[]).filter(e=>String(e.categoryId)===String(c.id)&&e.type===type&&e.status!=='deleted').filter(e=>{
+      return (d.anyoEntries||[]).filter(e=>String(e.categoryId??e.category_id)===String(c.id)&&e.type===type&&e.status!=='deleted').filter(e=>{
         const members=(e.memberIds||[]).map(id=>(d.players||[]).find(p=>String(p.id)===String(id))).filter(Boolean);
         if(!members.length)return false;
         const max=type==='Synchronized'?3:2;
@@ -509,7 +519,7 @@
       if(isAnyo(c)){
         for(const x of list){
           if(x.kind==='player'){
-            const local=(d.anyoEntries||[]).find(e=>String(e.categoryId)===String(c.id)&&e.type==='Individual'&&(e.memberIds||[]).some(id=>String(id)===String(x.player.id)));
+            const local=(d.anyoEntries||[]).find(e=>String(e.categoryId??e.category_id)===String(c.id)&&e.type==='Individual'&&(e.memberIds||[]).some(id=>String(id)===String(x.player.id)));
             if(local){local.id=x.entry.id;local.drawOrder=Number(values.get(String(x.id)));local.drawType='DEPED_PHYSICAL_LOTS';local.drawnAt=now;}
             const reg=(d.registrations||[]).find(r=>String(r.categoryId??r.category_id)===String(c.id)&&String(r.playerId??r.player_id)===String(x.player.id));
             if(reg){reg.anyoEntryId=x.entry.id;}

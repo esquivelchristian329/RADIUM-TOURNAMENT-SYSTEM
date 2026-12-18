@@ -201,11 +201,21 @@ async function loadAnyoPerformerDirectory(){
     // Anyo school level must come from the category's explicit preset/level,
     // never from the overlapping age ranges (Elementary 1-13 / Secondary 1-18).
     const divisionOf=c=>{
-      const preset=String(c?.preset||'').toUpperCase();
-      const level=String(c?.school_level||c?.level||'').toLowerCase();
-      if(preset.includes('ELEMENTARY')||level==='elementary')return 'Elementary';
-      if(preset.includes('SECONDARY')||level==='secondary')return 'Secondary';
-      return String(c?.name||'').toLowerCase().includes('secondary')?'Secondary':'Elementary';
+      // Prefer explicit school-level metadata, then the preset/name marker.
+      // Older/custom categories often have no preset marker, so use their
+      // saved age ceiling as the compatibility fallback (DepEd Anyo presets:
+      // Elementary ends at 13; Secondary extends beyond 13).
+      const preset=String(c?.preset||c?.preset_id||'').toUpperCase();
+      const level=String(c?.school_level||c?.schoolLevel||c?.level||'').trim().toLowerCase();
+      const name=String(c?.name||'').trim().toLowerCase();
+      if(preset.includes('ELEMENTARY')||level==='elementary'||/^elementary(?:\b|\s|[-•])/.test(name)||name.includes(' elementary '))return 'Elementary';
+      if(preset.includes('SECONDARY')||level==='secondary'||/^secondary(?:\b|\s|[-•])/.test(name)||name.includes(' secondary '))return 'Secondary';
+      const maxRaw=c?.ageTo??c?.age_max??c?.ageMax;
+      const max=Number(maxRaw);
+      if(Number.isFinite(max)&&max>0)return max<=13?'Elementary':'Secondary';
+      // Preserve the previous safe default only when legacy records contain
+      // no usable school-level or age metadata at all.
+      return 'Elementary';
     };
     // Do not suppress entries because a member is also present in another
     // school-level category. Anyo category registration is authoritative; age
@@ -328,6 +338,23 @@ function combatWeighInRecord(p,c){if(!p||!c)return null;const key=String(c.id)+'
 function categoryRequiresVerifiedWeighIn(c){return !!(c&&(c.weightRequirement==='required'||c.weightRequired===true||c.bracketBy==='weight'||String(c.preset||'').toUpperCase()==='DEPED-PEKAF-COMBATIVES-12-17'));}
 function eligible(p,c){const a=age(p.age ?? p.birth);if(a===''||a<c.ageFrom||a>c.ageTo)return false;if(c.sex&&c.sex!=='Mixed'&&c.sex!==p.sex)return false;const ev=c.event||'';if(ev==='Arnis Anyo'){const e=p.events||{};if(c.anyoType==='Individual'&&!e.anyoIndividual)return false;if(c.anyoType==='Synchronized'&&!e.anyoTeam)return false;if(c.anyoType==='Mixed')return false;const style=c.anyoStyle||'Traditional';const styleFlag=style==='Traditional'?e.anyoTraditional:e.anyoNonTraditional;if(styleFlag===false)return false;const weapons=anyoStyleWeapons(e,style,c.anyoType==='Individual'?'Individual':'Synchronized');if(c.anyoWeapon&&c.anyoWeapon!=='Any'&&!weapons.includes(c.anyoWeapon))return false;return true}if(ev==='Livestick')return p.events?.livestick===true&&p.weight>=c.weightFrom&&p.weight<=c.weightTo;if(!eCombat(p))return false;if(categoryRequiresVerifiedWeighIn(c)){const wi=combatWeighInRecord(p,c);return !!wi&&wi.weight>=Number(c.weightFrom)&&wi.weight<=Number(c.weightTo)}return p.weight>=c.weightFrom&&p.weight<=c.weightTo}function eCombat(p){return p.events?.combat!==false&&(p.events?.combat===true||!p.events)}
 function showPage(id){const page=$(id);if(!page)return;const lockedPages=new Set(['setupPage','playersPage','teamsPage','categoriesPage','entryFormsPage','drawLotsPage','weighinPage']);if(data.locked&&lockedPages.has(id)){toast('Tournament is active and locked. Preparation controls are unavailable.');return;}document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));page.classList.add('active');document.querySelectorAll('.nav-item[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===id));const title=page.querySelector('.page-heading h2')?.textContent||({'dashboardPage':'Dashboard','bracketPage':'Brackets','anyoPage':'Anyo','queuePage':'Match Queue','resultsPage':'Results','reportsPage':'Reports'}[id]||'RADIUM');if($('topPageTitle'))$('topPageTitle').textContent=title;renderAll(id);if(id==='bracketPage')setTimeout(()=>loadBracketReview($('bracketCategory')?.value||data.activeCategory||''),0)}
+function renderCategorySelect(){
+  const select=$('bracketCategory');
+  if(!select)return;
+  const previous=String(select.value||data.activeCategory||'');
+  const categories=Array.isArray(data.categories)?data.categories.filter(c=>c&&!isAnyoEvent(c)):[];
+  const registrations=Array.isArray(data.registrations)?data.registrations:[];
+  select.innerHTML='<option value="">SELECT COMBAT CATEGORY</option>'+radiumSortedCategories(categories).map(category=>{
+    const activeRegs=registrations.filter(r=>String(r.categoryId??r.category_id)===String(category.id)&&!['CANCELLED','DELETED','WITHDRAWN'].includes(String(r.status||'').toUpperCase()));
+    const registered=new Set(activeRegs.map(r=>String(r.playerId??r.player_id)).filter(Boolean)).size;
+    const verified=Array.isArray(data.players)?data.players.filter(p=>combatWeighInRecord(p,category)).length:0;
+    const count=registered||verified;
+    return `<option value="${esc(category.id)}">${esc(category.name)} — ${count} registered • ${verified} verified</option>`;
+  }).join('');
+  const desired=categories.some(c=>String(c.id)===previous)?previous:(categories.some(c=>String(c.id)===String(data.activeCategory))?String(data.activeCategory):'');
+  select.value=desired;
+  if(desired)data.activeCategory=desired;
+}
 function renderAll(){normalizeDataCollections();ensureIndividualAnyoEntries();normalizeDataCollections();renderDashboard();renderSetup();window.RADIUM_DRAW_LOTS?.refreshVisibility?.();renderTeamSelect();renderPlayers();renderTeams();renderCategories();renderCategorySelect();renderBracket();renderAnyo();renderAnyoEntryForm();renderQueue();renderMatchFlow();renderResults();renderReports()}
 document.querySelectorAll('.nav-item[data-page]').forEach(b=>b.onclick=()=>showPage(b.dataset.page));$('resetAllBtn').onclick=resetAllData; $('resetTournamentBtn')?.addEventListener('click',resetAllData);
 $('sidebarToggle')?.addEventListener('click',()=>document.querySelector('.sidebar')?.classList.toggle('open'));document.querySelectorAll('.sidebar .nav-item[data-page]').forEach(b=>b.addEventListener('click',()=>{if(window.innerWidth<=800)document.querySelector('.sidebar')?.classList.remove('open')}));$('fullscreenBtn')?.addEventListener('click',()=>document.documentElement.requestFullscreen?.());document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>showPage(b.dataset.go));
@@ -730,8 +757,263 @@ function renderMatchFlow(){
 }
 $('saveMatchFlow')?.addEventListener('click',async()=>{if(!['admin','tournament_manager'].includes(String(window.RADIUM_AUTH?.role||'').toLowerCase()))return alert('Admin or Tournament Manager account required.');const selected=$('matchFlowSelect')?.value||'ROUND_CATEGORY';const tid=activeTournamentId();if(!tid)return alert('No active tournament is selected.');const previous=data.setup?.matchFlow||'ROUND_CATEGORY';const nextSetup={...(data.setup||{}),matchFlow:selected};try{if(!window.RADIUM_DB)throw new Error('Supabase database client is not available.');await window.RADIUM_DB.init();const incoming={version:16,setup:nextSetup,activeCategory:data.activeCategory||null,locked:!!data.locked};const r=await window.RADIUM_DB.rpc('radium_save_tournament',{tid,incoming});if(r.error)throw r.error;const verify=await window.RADIUM_DB.select('tournaments',{select:'id,settings',eq:{id:tid},limit:1});if(verify.error)throw verify.error;const saved=String(verify.data?.[0]?.settings?.setup?.matchFlow||'ROUND_CATEGORY').toUpperCase();if(saved!==String(selected).toUpperCase())throw new Error('Supabase read-back returned '+saved+' instead of '+selected+'.');data.setup.matchFlow=selected;matchFlowDraft=selected;renderMatchFlow();renderQueue();toast('Match flow saved and confirmed by Supabase.');}catch(e){data.setup.matchFlow=previous;console.error('Match flow save failed:',e);alert('Match flow was NOT saved to Supabase. '+(e?.message||e));}});
 $('matchFlowSelect')?.addEventListener('change',e=>{matchFlowDraft=e.target.value;updateMatchFlowBadge();});
-function renderCategorySelect(){const s=$('bracketCategory');const regs=Array.isArray(data.registrations)?data.registrations:[];s.innerHTML='<option value="">SELECT COMBAT CATEGORY</option>'+radiumSortedCategories(data.categories.filter(c=>!isAnyoEvent(c))).map(c=>{const registered=new Set(regs.filter(r=>String(r.categoryId)===String(c.id)&&!['CANCELLED','DELETED','WITHDRAWN'].includes(String(r.status||'').toUpperCase())).map(r=>String(r.playerId)).filter(Boolean)).size;const verified=data.players.filter(p=>combatWeighInRecord(p,c)).length;const n=registered||verified;return `<option value="${c.id}">${esc(c.name)} — ${n} registered • ${verified} verified</option>`}).join('');if(data.activeCategory&&data.categories.some(c=>c.id===data.activeCategory))s.value=data.activeCategory}
-$('bracketCategory').onchange=async e=>{data.activeCategory=e.target.value||null;save();renderBracket();await loadBracketReview(data.activeCategory)};
+function byeSideLabel(side){return String(side||'red').toLowerCase()==='blue'?'BLUE':'RED';}
+function byeSideColor(side){return String(side||'red').toLowerCase()==='blue'?'#2581ee':'#e63b47';}
+// Repair older/partially synchronized brackets before any BYE-side operation.
+// Every playable round must have a real Supabase match row, including empty
+// semifinal/final slots. Existing rows are matched by UUID first, then by the
+// stable (tournament, category, round, match_number) coordinates.
+async function ensureBracketMatchesExistInSupabase(categoryId, bracket){
+  const db=window.RADIUM_DB,tid=activeTournamentId();
+  if(!db||!tid)throw new Error('Supabase is required to repair this bracket.');
+  const init=await db.init();
+  if(init?.enabled===false)throw new Error('Supabase is not connected.');
+  const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const loaded=await db.select('matches',{select:'id,tournament_id,category_id,round,match_number,red_player_id,blue_player_id,status,metadata,started_at,completed_at,winner_player_id',eq:{tournament_id:tid,category_id:categoryId}});
+  if(loaded?.error)throw loaded.error;
+  const rows=loaded?.data||[], byId=new Map(rows.map(r=>[String(r.id),r])), byPos=new Map(rows.map(r=>[`${Number(r.round)}:${Number(r.match_number)}`,r]));
+  const idMap=new Map(), created=[];
+  for(let ri=0;ri<(bracket.rounds||[]).length;ri++){
+    for(let mi=0;mi<(bracket.rounds[ri]||[]).length;mi++){
+      const m=bracket.rounds[ri][mi]; if(!m)continue;
+      const oldId=String(m.id||''), pos=`${ri+1}:${mi+1}`;
+      let row=(UUID.test(oldId)?byId.get(oldId):null)||byPos.get(pos)||null;
+      if(!row){
+        const payload={tournament_id:tid,category_id:categoryId,court_id:null,round:ri+1,match_number:mi+1,bracket_position:mi,red_player_id:UUID.test(String(m.red||''))?m.red:null,blue_player_id:UUID.test(String(m.blue||''))?m.blue:null,red_score:Number(m.redScore)||0,blue_score:Number(m.blueScore)||0,winner_player_id:UUID.test(String(m.winner||''))?m.winner:null,status:(m.redBye||m.blueBye)?'BYE':(m.red&&m.blue?'READY':'PENDING'),scheduled_at:null,started_at:null,completed_at:null,match_format:(String(m.matchFormat||m.format||'single')==='single'?'single':'best3'),metadata:{redBye:!!m.redBye,blueBye:!!m.blueBye,history:m.history||[],nextMatchId:null,nextSlot:m.nextSlot||null,firstRoundPosition:m.firstRoundPosition??null,roundScores:m.roundScores||null}};
+        if(UUID.test(oldId))payload.id=oldId;
+        let made=await db.insert('matches',payload);
+        if(made?.error){
+          // A concurrent save or unique coordinate constraint may have won the
+          // insert race. Re-read the stable position before treating it as fatal.
+          const retry=await db.select('matches',{select:'id,tournament_id,category_id,round,match_number,red_player_id,blue_player_id,status,metadata,started_at,completed_at,winner_player_id',eq:{tournament_id:tid,category_id:categoryId,round:ri+1,match_number:mi+1},limit:1});
+          if(retry?.error)throw retry.error;
+          row=retry?.data?.[0]||null;
+          if(!row)throw new Error(`Could not create the missing round ${ri+1}, match ${mi+1} in Supabase: ${made.error.message||made.error}`);
+        }else{
+          row=made?.data?.[0]||null;
+          if(!row?.id){
+            const retry=await db.select('matches',{select:'id,tournament_id,category_id,round,match_number,red_player_id,blue_player_id,status,metadata,started_at,completed_at,winner_player_id',eq:{tournament_id:tid,category_id:categoryId,round:ri+1,match_number:mi+1},limit:1});
+            if(retry?.error)throw retry.error;
+            row=retry?.data?.[0]||null;
+          }
+          if(!row?.id)throw new Error(`Supabase did not return an ID for round ${ri+1}, match ${mi+1}.`);
+          created.push(String(row.id));
+        }
+        rows.push(row);byId.set(String(row.id),row);byPos.set(pos,row);
+      }
+      if(!UUID.test(String(row.id)))throw new Error(`Round ${ri+1}, match ${mi+1} does not have a permanent Supabase UUID.`);
+      if(oldId&&oldId!==String(row.id))idMap.set(oldId,String(row.id));
+      m.id=String(row.id);
+    }
+  }
+  const replaceId=id=>idMap.get(String(id||''))||id||null;
+  for(const round of bracket.rounds||[])for(const m of round||[])if(m)m.nextMatchId=replaceId(m.nextMatchId);
+  for(const bye of bracket.byeEntries||[])bye.targetMatchId=replaceId(bye.targetMatchId);
+  // Persist complete topology after all UUIDs exist. This also repairs old
+  // brackets whose match rows existed but whose feeder metadata was not saved.
+  for(const round of bracket.rounds||[])for(const m of round||[])if(m?.id){
+    const metadata={...(byId.get(String(m.id))?.metadata||{}),redBye:!!m.redBye,blueBye:!!m.blueBye,history:m.history||[],nextMatchId:m.nextMatchId||null,nextSlot:m.nextSlot||null,firstRoundPosition:m.firstRoundPosition??null,roundScores:m.roundScores||null};
+    const saved=await db.update('matches',{metadata},{id:m.id,tournament_id:tid,category_id:categoryId});
+    if(saved?.error)throw saved.error;
+  }
+  return {created:created.length,idMap};
+}
+function isSingleEliminationByeBracket(bracket){
+  if(!bracket||!Array.isArray(bracket.rounds)||bracket.rounds.length<2)return false;
+  const mode=String(bracket.mode||bracket.format||bracket.type||'').trim().toLowerCase().replace(/[\s-]+/g,'_');
+  if(['roundrobin','round_robin','double','double_elimination','double_elim','pool','league'].includes(mode))return false;
+  if(['single','single_elimination','singleelim','single_elim','knockout','single_knockout'].includes(mode))return true;
+  // Older saved categories may omit the mode or use a legacy label. A BYE
+  // entry linked to an actual later-round match is the persisted single-elim
+  // topology; do not reject it merely because its mode label differs.
+  const entries=Array.isArray(bracket.byeEntries)?bracket.byeEntries:[];
+  return entries.some(x=>x&&x.playerId&&x.targetMatchId&&bracket.rounds.some(r=>(r||[]).some(m=>m&&String(m.id)===String(x.targetMatchId))));
+}
+async function changeByePlayerSide(categoryId,playerId,targetMatchId){
+  const c=cat(categoryId),b=c?.bracket;
+  if(!isSingleEliminationByeBracket(b))throw new Error('This BYE entry is not part of a supported single-elimination bracket.');
+  let canonicalMatchId=String(targetMatchId||'');
+  let entry=(b.byeEntries||[]).find(x=>String(x.playerId)===String(playerId)&&String(x.targetMatchId)===canonicalMatchId);
+  if(!entry)entry=(b.byeEntries||[]).find(x=>String(x.playerId)===String(playerId));
+  if(!entry)throw new Error('The BYE player entry could not be found. Refresh the bracket and try again.');
+
+  // Recover stale BYE targetMatchId values from the actual participant slot.
+  // The player is already rendered in a later-round match; use that concrete
+  // assignment instead of trusting a stale tmp_* or obsolete match reference.
+  const assigned=[];
+  for(let ri=1;ri<(b.rounds||[]).length;ri++)for(let mi=0;mi<(b.rounds[ri]||[]).length;mi++){
+    const candidate=b.rounds[ri][mi];
+    if(!candidate)continue;
+    const redMatch=String(candidate.red||'')===String(entry.playerId);
+    const blueMatch=String(candidate.blue||'')===String(entry.playerId);
+    if(redMatch||blueMatch)assigned.push({match:candidate,roundIndex:ri,matchIndex:mi,slot:redMatch?'red':'blue'});
+  }
+  if(assigned.length){
+    assigned.sort((a,b)=>a.roundIndex-b.roundIndex||a.matchIndex-b.matchIndex);
+    const actual=assigned[0];
+    entry.targetMatchId=String(actual.match.id||'');
+    entry.targetSlot=actual.slot;
+    canonicalMatchId=entry.targetMatchId;
+  }
+
+  // Repair/materialize every round, then use the permanent Supabase UUIDs.
+  await ensureBracketMatchesExistInSupabase(categoryId,b);
+  canonicalMatchId=String(entry.targetMatchId||canonicalMatchId);
+  let target=findMatch(b.rounds,canonicalMatchId),targetRow=null,hydratedTarget=false;
+  const isUuid=value=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value||''));
+  // Older brackets can retain temporary match IDs (tmp_*) after Supabase has
+  // already materialized the match with a real UUID. Resolve by the stable
+  // bracket coordinates instead of sending a temporary ID to a UUID column.
+  const findTargetPosition=()=>{
+    for(let ri=0;ri<(b.rounds||[]).length;ri++)for(let mi=0;mi<(b.rounds[ri]||[]).length;mi++){
+      const m=b.rounds[ri][mi];
+      if(m&&(String(m.id)===canonicalMatchId||m===target))return{round:ri+1,match_number:mi+1,roundIndex:ri,matchIndex:mi};
+    }
+    return null;
+  };
+  const targetPosition=findTargetPosition();
+  const lookupTargetRow=async()=>{
+    if(!window.RADIUM_DB)throw new Error('Tournament database connection is unavailable.');
+    const init=await window.RADIUM_DB.init();
+    if(init?.enabled===false)throw new Error('The tournament database is not connected.');
+    let lookup=null;
+    if(isUuid(canonicalMatchId)){
+      lookup=await window.RADIUM_DB.select('matches',{select:'id,tournament_id,category_id,round,match_number,red_player_id,blue_player_id,status,started_at,completed_at,winner_player_id,metadata',eq:{id:canonicalMatchId,category_id:c.id},limit:1});
+      if(lookup?.error)throw lookup.error;
+      targetRow=lookup?.data?.[0]||null;
+    }
+    if(!targetRow&&targetPosition){
+      const tid=activeTournamentId();
+      if(!tid)throw new Error('No active tournament is selected.');
+      lookup=await window.RADIUM_DB.select('matches',{select:'id,tournament_id,category_id,round,match_number,red_player_id,blue_player_id,status,started_at,completed_at,winner_player_id,metadata',eq:{tournament_id:tid,category_id:c.id,round:targetPosition.round,match_number:targetPosition.match_number},limit:1});
+      if(lookup?.error)throw lookup.error;
+      targetRow=lookup?.data?.[0]||null;
+    }
+    if(targetRow&&String(targetRow.id)!==canonicalMatchId){
+      const oldId=canonicalMatchId;canonicalMatchId=String(targetRow.id);
+      entry.targetMatchId=canonicalMatchId;
+      if(target)target.id=canonicalMatchId;
+      for(const round of (b.rounds||[]))for(const match of (round||[]))if(match&&String(match.nextMatchId||'')===oldId)match.nextMatchId=canonicalMatchId;
+      for(const bye of (b.byeEntries||[]))if(bye!==entry&&String(bye.targetMatchId||'')===oldId)bye.targetMatchId=canonicalMatchId;
+    }
+    return targetRow;
+  };
+  if(!target){
+    targetRow=await lookupTargetRow();
+    if(!targetRow)throw new Error('The linked next-round match could not be found in Supabase. Refresh or regenerate this category bracket before changing sides.');
+    const ri=Math.max(0,Number(targetRow.round)-1),mi=Math.max(0,Number(targetRow.match_number)-1);
+    b.rounds=b.rounds||[];
+    if(!b.rounds[ri])b.rounds[ri]=[];
+    target={id:targetRow.id,red:targetRow.red_player_id||null,blue:targetRow.blue_player_id||null,status:String(targetRow.status||'READY').toUpperCase(),completed:['COMPLETED','BYE'].includes(String(targetRow.status||'').toUpperCase()),winner:targetRow.winner_player_id||null,startedAt:targetRow.started_at||null,completedAt:targetRow.completed_at||null,history:targetRow.metadata?.history||[],nextMatchId:targetRow.metadata?.nextMatchId||null,nextSlot:targetRow.metadata?.nextSlot||null};
+    const occupied=b.rounds[ri][mi];
+    if(occupied&&String(occupied.id)!==String(target.id))throw new Error('The saved bracket position conflicts with the Supabase match. Refresh the bracket before changing sides.');
+    b.rounds[ri][mi]=target;hydratedTarget=true;
+  }
+  // Always verify the authoritative match state, resolving tmp match IDs by
+  // round/match coordinates when the bracket's local ID has not been replaced.
+  if(!targetRow)targetRow=await lookupTargetRow();
+  if(!targetRow)throw new Error('The linked next-round match could not be verified in Supabase. Refresh the bracket before changing sides.');
+  const idsToResolve=[entry.playerId,target.red,target.blue].filter(Boolean).filter(id=>!isUuid(id));
+  if(idsToResolve.length){
+    const tid=activeTournamentId();
+    if(!tid)throw new Error('No active tournament is selected; player IDs cannot be resolved safely.');
+    const cloudPlayers=await window.RADIUM_DB.select('players',{select:'id,player_number,first_name,middle_name,last_name,team_id',eq:{tournament_id:tid}});
+    if(cloudPlayers?.error)throw cloudPlayers.error;
+    const norm=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+    const resolvePlayerId=localId=>{
+      if(!localId||isUuid(localId))return localId||null;
+      const local=data.players.find(p=>String(p.id)===String(localId));
+      if(!local)throw new Error('A temporary player ID could not be matched to a registered player. Refresh the tournament from Supabase and try again.');
+      const byNumber=local.number?cloudPlayers.data.filter(p=>String(p.player_number||'').trim()===String(local.number).trim()):[];
+      let matches=byNumber;
+      if(matches.length!==1){
+        const localName=norm(local.name);
+        matches=cloudPlayers.data.filter(p=>norm([p.first_name,p.middle_name,p.last_name].filter(Boolean).join(' '))===localName&&(!local.teamId||String(p.team_id||'')===String(local.teamId)));
+      }
+      if(matches.length!==1)throw new Error(`Could not uniquely resolve ${local.name||'this player'} to a Supabase player UUID. No bracket changes were saved.`);
+      return matches[0].id;
+    };
+    const replacements=new Map();
+    for(const id of idsToResolve)replacements.set(String(id),resolvePlayerId(id));
+    const replaceReferences=value=>{
+      if(!value||typeof value!=='object')return;
+      if(Array.isArray(value)){value.forEach(replaceReferences);return;}
+      for(const key of Object.keys(value)){
+        if(typeof value[key]==='string'&&replacements.has(value[key]))value[key]=replacements.get(value[key]);
+        else if(value[key]&&typeof value[key]==='object')replaceReferences(value[key]);
+      }
+    };
+    replaceReferences(data);
+    playerId=replacements.get(String(playerId))||playerId;
+    entry.playerId=replacements.get(String(entry.playerId))||entry.playerId;
+    target.red=replacements.get(String(target.red))||target.red;
+    target.blue=replacements.get(String(target.blue))||target.blue;
+    if(isUuid(targetRow.red_player_id))target.red=targetRow.red_player_id;
+    if(isUuid(targetRow.blue_player_id))target.blue=targetRow.blue_player_id;
+  }
+  const targetStatus=String(targetRow.status||target.status||'').toUpperCase();
+  if(target.completed||target.winner||target.startedAt||targetRow.started_at||targetRow.winner_player_id||['LIVE','IN_PROGRESS','COMPLETED'].includes(targetStatus))throw new Error('This player’s next-round match has already started or has a confirmed result. The side cannot be changed.');
+  const originalEntrySlot=entry.targetSlot;
+  let from=String(entry.targetSlot||'red').toLowerCase()==='blue'?'blue':'red';
+  if(String(target[from]||'')!==String(playerId)){
+    if(String(target.red||'')===String(playerId)){from='red';entry.targetSlot='red';}
+    else if(String(target.blue||'')===String(playerId)){from='blue';entry.targetSlot='blue';}
+    else throw new Error('This BYE player is no longer assigned to the linked next-round match. Refresh the bracket before changing sides.');
+  }
+  const to=from==='red'?'blue':'red';
+  const otherPlayer=target[to]||null;
+  const previous={red:target.red,blue:target.blue,entrySlot:originalEntrySlot,otherByeSlot:null,feeders:[]};
+  const otherBye=(b.byeEntries||[]).find(x=>x!==entry&&String(x.targetMatchId)===canonicalMatchId&&String(x.playerId)===String(otherPlayer));
+  if(otherBye)previous.otherByeSlot=otherBye.targetSlot;
+  target[from]=otherPlayer;
+  target[to]=entry.playerId;
+  entry.targetSlot=to;
+  if(otherBye)otherBye.targetSlot=from;
+  for(const round of (b.rounds||[]))for(const feeder of (round||[])){
+    if(String(feeder.nextMatchId||'')===canonicalMatchId&&String(feeder.nextSlot||'red').toLowerCase()===to){previous.feeders.push({match:feeder,nextSlot:feeder.nextSlot});feeder.nextSlot=from;}
+  }
+  let dbUpdated=false;
+  try{
+    if(!window.RADIUM_DB)throw new Error('Tournament database connection is unavailable.');
+    // Write the verified UUID participants directly first. The background cloud
+    // sync is queued only after this explicit update succeeds, avoiding a stale
+    // temporary match ID being submitted by the general sync path.
+    const updated=await window.RADIUM_DB.update('matches',{red_player_id:target.red||null,blue_player_id:target.blue||null},{id:canonicalMatchId});
+    if(updated?.error)throw updated.error;
+    dbUpdated=true;
+    const verify=await window.RADIUM_DB.select('matches',{select:'id,red_player_id,blue_player_id',eq:{id:canonicalMatchId},limit:1});
+    if(verify?.error)throw verify.error;
+    const row=verify.data?.[0];
+    if(!row||String(row.red_player_id||'')!==String(target.red||'')||String(row.blue_player_id||'')!==String(target.blue||''))throw new Error('The new RED / BLUE player positions could not be confirmed.');
+    // The match-side assignment has already been written to Supabase and
+    // read back above. Queue the broader tournament snapshot asynchronously;
+    // never await CLOUD.flush() here because save() itself schedules that same
+    // full sync. Waiting for it from this handler can block on the save it just
+    // queued (and time out on large tournaments), even though the match update
+    // is already safely committed.
+    save();
+    console.info('BYE side assignment verified in Supabase; full tournament snapshot sync queued.');
+  }catch(error){
+    if(dbUpdated&&window.RADIUM_DB){try{await window.RADIUM_DB.update('matches',{red_player_id:previous.red||null,blue_player_id:previous.blue||null},{id:canonicalMatchId});}catch(rollbackError){console.error('Supabase side-assignment rollback failed:',rollbackError);}}
+    target.red=previous.red;target.blue=previous.blue;entry.targetSlot=previous.entrySlot;
+    if(otherBye)otherBye.targetSlot=previous.otherByeSlot;
+    previous.feeders.forEach(x=>{x.match.nextSlot=x.nextSlot});
+    if(hydratedTarget){const ri=Math.max(0,Number(targetRow?.round)-1),mi=Math.max(0,Number(targetRow?.match_number)-1);if(b.rounds?.[ri]?.[mi]===target)b.rounds[ri][mi]=undefined;}
+    save();
+    throw error;
+  }
+  renderBracket();
+  toast(`${player(playerId)?.name||'BYE player'} moved to ${byeSideLabel(to)} side. Bracket saved.`);
+}
+$('bracketCanvas')?.addEventListener('click',async e=>{
+  const button=e.target.closest('[data-bye-side-toggle]');if(!button)return;
+  const categoryId=$('bracketCategory')?.value,playerId=button.dataset.playerId,targetMatchId=button.dataset.targetMatch;
+  button.disabled=true;
+  try{await changeByePlayerSide(categoryId,playerId,targetMatchId);}
+  catch(error){console.error('BYE player side change failed:',error);alert('The BYE player side was not changed. '+(error?.message||error));}
+  finally{button.disabled=false;}
+});
+$('bracketCategory')?.addEventListener('change',async e=>{data.activeCategory=e.target.value||null;save();renderBracket();await loadBracketReview(data.activeCategory)});
 
 async function loadBracketReview(categoryId){
   const card=$('bracketReviewCard'),body=$('bracketReviewBody'),summary=$('bracketReviewSummary'),badge=$('bracketReviewBadge');
@@ -926,10 +1208,72 @@ async function clearCloudBracketMatches(categoryId){
   try{
     const init=await window.RADIUM_DB.init();
     if(!init?.enabled)return;
-    const r=await window.RADIUM_DB.remove('matches',{category_id:categoryId});
+    const r=await window.RADIUM_DB.remove('matches',{category_id:categoryId,tournament_id:activeTournamentId()});
     if(r?.error)throw r.error;
   }catch(e){
     throw new Error('Could not delete the old database matches for this category. No new bracket was generated. '+(e?.message||e));
+  }
+}
+
+// Persist the complete bracket topology before exposing the generated bracket.
+// Every playable match (including future rounds with empty player slots) gets
+// its own Supabase-generated UUID. Feeder links are written only after all IDs
+// have been created, so nextMatchId never contains a tmp_* value.
+async function persistGeneratedBracketMatches(categoryId, bracket, eligiblePlayers){
+  const db=window.RADIUM_DB,tid=activeTournamentId();
+  if(!db||!tid)throw new Error('Supabase is required to generate a bracket with permanent match IDs.');
+  const init=await db.init();
+  if(init?.enabled===false)throw new Error('Supabase is not connected. The bracket was not generated.');
+  const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const playerIds=new Set((eligiblePlayers||[]).map(p=>String(p.id)));
+  const all=[];
+  for(let ri=0;ri<(bracket.rounds||[]).length;ri++){
+    for(let mi=0;mi<(bracket.rounds[ri]||[]).length;mi++){
+      const m=bracket.rounds[ri][mi]; if(!m)continue;
+      for(const pid of [m.red,m.blue])if(pid&&!UUID.test(String(pid)))throw new Error('A bracket participant does not have a permanent Supabase player UUID. Refresh the registered players and try again.');
+      if(m.red&&!playerIds.has(String(m.red))||m.blue&&!playerIds.has(String(m.blue)))throw new Error('A bracket participant is not in the verified Supabase player list.');
+      all.push({match:m,round:ri+1,match_number:mi+1,oldId:String(m.id)});
+    }
+  }
+  const idMap=new Map(),created=[];
+  try{
+    for(const item of all){
+      const m=item.match;
+      const row={tournament_id:tid,category_id:categoryId,court_id:null,round:item.round,match_number:item.match_number,bracket_position:item.match_number-1,red_player_id:m.red||null,blue_player_id:m.blue||null,red_score:0,blue_score:0,winner_player_id:null,status:(m.redBye||m.blueBye)?'BYE':(m.red&&m.blue?'READY':'PENDING'),scheduled_at:null,started_at:null,completed_at:null,match_format:(String(m.matchFormat||m.format||'single')==='single'?'single':'best3'),metadata:{redBye:!!m.redBye,blueBye:!!m.blueBye,history:m.history||[],nextMatchId:null,nextSlot:m.nextSlot||null,firstRoundPosition:m.firstRoundPosition??null,roundScores:m.roundScores||null}};
+      const made=await db.insert('matches',row);
+      if(made?.error)throw made.error;
+      const id=made?.data?.[0]?.id;
+      if(!id||!UUID.test(String(id)))throw new Error('Supabase did not return a permanent UUID for round '+item.round+', match '+item.match_number+'.');
+      idMap.set(item.oldId,String(id));created.push(String(id));m.id=String(id);
+    }
+    // Rewrite all feeder and BYE references using the newly generated UUIDs.
+    for(const item of all){
+      const m=item.match;
+      if(m.nextMatchId&&idMap.has(String(m.nextMatchId)))m.nextMatchId=idMap.get(String(m.nextMatchId));
+    }
+    for(const bye of bracket.byeEntries||[])if(bye.targetMatchId&&idMap.has(String(bye.targetMatchId)))bye.targetMatchId=idMap.get(String(bye.targetMatchId));
+    for(const item of all){
+      const m=item.match;
+      const metadata={redBye:!!m.redBye,blueBye:!!m.blueBye,history:m.history||[],nextMatchId:m.nextMatchId||null,nextSlot:m.nextSlot||null,firstRoundPosition:m.firstRoundPosition??null,roundScores:m.roundScores||null};
+      const updated=await db.update('matches',{metadata},{id:m.id,tournament_id:tid,category_id:categoryId});
+      if(updated?.error)throw updated.error;
+      // Verify this exact row by the UUID returned by its INSERT. A broad
+      // category SELECT can be subject to row policies or query visibility
+      // rules and may omit pending/future-round rows even though INSERT
+      // returned their permanent IDs. Do not mistake that partial list for
+      // missing matches.
+      const confirmed=(updated?.data||[]).some(r=>String(r.id)===String(m.id));
+      if(!confirmed)throw new Error('Supabase did not confirm the saved feeder metadata for match '+String(m.id)+'. Check the matches UPDATE/SELECT policy.');
+    }
+    const savedIds=new Set(created.map(String));
+    if(savedIds.size!==all.length||[...savedIds].some(id=>!UUID.test(id)))throw new Error('Supabase did not return a unique permanent UUID for every generated match. Expected '+all.length+' matches, received '+savedIds.size+'.');
+    for(const item of all)if(item.match.nextMatchId&&!savedIds.has(String(item.match.nextMatchId)))throw new Error('A next-round link is missing its permanent Supabase match UUID.');
+    return {count:savedIds.size,ids:savedIds};
+  }catch(error){
+    // Do not leave a partially-created bracket behind. The old bracket has
+    // already been explicitly replaced by the user via Generate Bracket.
+    for(const id of created){try{await db.remove('matches',{id,tournament_id:tid,category_id:categoryId});}catch(cleanupError){console.error('Partial bracket cleanup failed:',cleanupError);}}
+    throw new Error('Could not create and verify all bracket matches in Supabase. '+(error?.message||error));
   }
 }
 function clearLocalBracketResults(categoryId){
@@ -955,6 +1299,10 @@ $('generateBracket').onclick=async()=>{
     if(!newBracket||newBracket.playableMatches!==Math.max(0,eligibleCount-1))throw new Error('Generated bracket failed validation.');
     // Only now remove stale database matches, preventing a failed generation from destroying a valid bracket.
     await clearCloudBracketMatches(id);
+    // Create every round in Supabase now, not later through background sync.
+    // This guarantees BYE entries can immediately reference an existing UUID.
+    const persisted=await persistGeneratedBracketMatches(id,newBracket,cloudPlayers);
+    if(persisted.count!==newBracket.playableMatches)throw new Error('Supabase match count does not match the generated bracket.');
     c.bracket=newBracket;
     clearLocalBracketResults(id);
     data.activeCategory=id;
@@ -970,6 +1318,66 @@ $('generateBracket').onclick=async()=>{
     try{await window.RADIUM_CLOUD?.pull?.();renderAll()}catch(_){renderAll()}
   }
 };
+let manualBracketPlayers=[];
+function closeManualBracketModal(){const modal=$('manualBracketModal');if(modal){modal.classList.remove('show');modal.setAttribute('aria-hidden','true')}}
+function manualPlayerOptions(select,players,selected){
+  if(!select)return;
+  select.innerHTML='<option value="">— Select competitor —</option>'+players.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.number?' • #'+esc(p.number):''} — ${esc(playerTeamName(p))}</option>`).join('');
+  select.value=selected||'';
+}
+async function openManualBracketModal(){
+  if(data.locked)return alert('Unlock the tournament before editing bracket placement.');
+  const id=$('bracketCategory')?.value,c=cat(id);
+  if(!c)return alert('Select a category first.');
+  if(c.event==='Arnis Anyo')return alert('Anyo categories do not use brackets.');
+  try{
+    const players=await loadBracketPlayersFromSupabase(id);
+    if(players.length!==5)return alert(`This manual fight-diagram template requires exactly 5 verified competitors. This category currently has ${players.length}. Use Generate / Regenerate for other participant counts.`);
+    manualBracketPlayers=players;
+    const incoming=new Map((data.players||[]).map(p=>[String(p.id),p]));
+    players.forEach(p=>incoming.set(String(p.id),{...(incoming.get(String(p.id))||{}),...p}));
+    data.players=[...incoming.values()];
+    ['manualM1Red','manualM1Blue','manualM2Red','manualM2Blue','manualSemiBye'].forEach((id,i)=>manualPlayerOptions($(id),players,players[i]?.id||''));
+    const modal=$('manualBracketModal');modal?.classList.add('show');modal?.setAttribute('aria-hidden','false');
+  }catch(e){console.error('Manual bracket player load failed:',e);alert(e?.message||String(e))}
+}
+async function saveManualBracketPlacement(){
+  const id=$('bracketCategory')?.value,c=cat(id);
+  if(!c||!manualBracketPlayers.length)return alert('Load the category competitors first.');
+  if(data.locked||c.bracket?.locked)return alert('Unlock the tournament and category bracket before editing placement.');
+  const chosen=['manualM1Red','manualM1Blue','manualM2Red','manualM2Blue','manualSemiBye'].map(x=>String($(x)?.value||''));
+  if(chosen.some(x=>!x)||new Set(chosen).size!==5)return alert('Select five different competitors. Every competitor must appear exactly once.');
+  const db=window.RADIUM_DB,tid=activeTournamentId();
+  if(!db||!tid)return alert('Supabase is required to save a manual bracket.');
+  try{
+    const init=await db.init();if(init?.enabled===false)throw new Error('Supabase is not connected.');
+    const existing=await db.select('matches',{select:'id,status,started_at,completed_at',eq:{tournament_id:tid,category_id:id}});
+    if(existing?.error)throw existing.error;
+    const rows=existing?.data||[];
+    const active=rows.find(r=>r.started_at||r.completed_at||['LIVE','IN_PROGRESS','COMPLETED','FINISHED'].includes(String(r.status||'').toUpperCase()));
+    if(active)throw new Error('Manual placement is disabled because at least one match in this category has started or finished. Existing results are protected.');
+    if(rows.length&&!confirm('Replace the current unstarted bracket and its match records with this manual arrangement?'))return;
+    const [p1r,p1b,p2r,p2b,bye]=chosen;
+    const m1=createMatch(p1r,p1b),m2=createMatch(p2r,p2b),m3=createMatch(null,bye),m4=createMatch(null,null);
+    m1.firstRoundPosition=0;m2.firstRoundPosition=1;
+    m1.nextMatchId=m4.id;m1.nextSlot='red';
+    m2.nextMatchId=m3.id;m2.nextSlot='red';
+    m3.nextMatchId=m4.id;m3.nextSlot='blue';
+    const newBracket={mode:'single',size:8,players:chosen.slice(),byes:1,rounds:[[m1,m2],[m3],[m4]],byeEntries:[{playerId:bye,targetMatchId:m3.id,targetSlot:'blue',firstRoundPosition:2}],playableMatches:4,champion:null,locked:false,createdAt:new Date().toISOString(),customArrangement:'FIVE_PLAYER_SPLIT_ADVANCE_V1'};
+    await clearCloudBracketMatches(id);
+    const persisted=await persistGeneratedBracketMatches(id,newBracket,manualBracketPlayers);
+    if(persisted.count!==4)throw new Error(`Expected 4 Supabase matches, found ${persisted.count}.`);
+    c.bracket=newBracket;clearLocalBracketResults(id);data.activeCategory=id;
+    log('MANUAL BRACKET PLACED',c.name+' — five competitors arranged in custom fight diagram');
+    save();await window.RADIUM_CLOUD?.flush?.();closeManualBracketModal();renderAll();
+    toast('Manual bracket saved. All four matches have permanent Supabase IDs.');
+  }catch(e){console.error('Manual bracket save failed:',e);alert('Manual bracket was not saved. '+(e?.message||e));try{await window.RADIUM_CLOUD?.pull?.();renderAll()}catch(_){}}
+}
+$('openManualBracket')?.addEventListener('click',openManualBracketModal);
+$('closeManualBracket')?.addEventListener('click',closeManualBracketModal);
+$('cancelManualBracket')?.addEventListener('click',closeManualBracketModal);
+$('saveManualBracket')?.addEventListener('click',saveManualBracketPlacement);
+$('manualBracketModal')?.addEventListener('click',e=>{if(e.target===$('manualBracketModal'))closeManualBracketModal()});
 $('lockBracket').onclick=()=>{const c=cat($('bracketCategory').value);if(!c?.bracket)return alert('Generate a bracket first');c.bracket.locked=!c.bracket.locked;save();renderBracket();toast(c.bracket.locked?'Bracket locked':'Bracket unlocked')};
 function roundName(i,total){const n=total-i;if(n===1)return'FINAL';if(n===2)return'SEMIFINAL';if(n===3)return'QUARTERFINAL';if(n===4)return'ROUND OF 16';return'ROUND '+(i+1)}
 function bracketPlayable(m){return !!(m&&m.red&&m.blue)}
@@ -1012,9 +1420,11 @@ function renderBracket(){
           list.appendChild(renderMatch(m,c,b,ri,mi,matchNo,mi+1));
         }else{
           const x=e.x,bye=document.createElement('div');
-          bye.className='bracket-bye-entry';bye.dataset.targetMatch=x.targetMatchId||'';
-          bye.dataset.targetSlot=x.targetSlot||'';
-          const byePlayer=player(x.playerId);bye.innerHTML=`<div class="bye-player"><span class="bye-tag">BYE</span><span class="bye-person"><span class="bye-name">${esc(byePlayer?.name||x.playerId)}</span><small class="bye-team">${esc(playerTeamName(byePlayer))}</small></span><small>ADVANCES</small></div>`;
+          const side=String(x.targetSlot||'red').toLowerCase()==='blue'?'blue':'red';
+          bye.className='bracket-bye-entry bye-side-'+side;bye.dataset.targetMatch=x.targetMatchId||'';
+          bye.dataset.targetSlot=side;bye.dataset.playerId=x.playerId;
+          const byePlayer=player(x.playerId);
+          bye.innerHTML=`<div class="bye-player bye-player-side-${side}"><span class="bye-tag">BYE</span><span class="bye-person"><span class="bye-name">${esc(byePlayer?.name||x.playerId)}</span><small class="bye-team">${esc(playerTeamName(byePlayer))}</small></span><span class="bye-side-label">${side.toUpperCase()} SIDE</span><button type="button" class="btn small bye-side-toggle" data-bye-side-toggle="1" data-player-id="${esc(x.playerId)}" data-target-match="${esc(x.targetMatchId||'')}">MOVE TO ${side==='red'?'BLUE':'RED'}</button></div>`;
           list.appendChild(bye);
         }
       });
@@ -1056,16 +1466,17 @@ function drawBracketConnectors(){
   const width=Math.max(el.scrollWidth,el.clientWidth),height=Math.max(el.scrollHeight,el.clientHeight);
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.classList.add('bracket-connectors');svg.setAttribute('width',width);svg.setAttribute('height',height);svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.setAttribute('aria-hidden','true');
   const canvasRect=el.getBoundingClientRect();
-  const draw=(from,target)=>{
+  const draw=(from,target,targetSlot=null)=>{
     if(!from||!target)return;
-    const a=from.getBoundingClientRect(),z=target.getBoundingClientRect();
+    const endpoint=targetSlot?target.querySelector('.fighter.'+targetSlot):target;
+    const a=from.getBoundingClientRect(),z=(endpoint||target).getBoundingClientRect();
     const x1=a.right-canvasRect.left+el.scrollLeft,y1=a.top+a.height/2-canvasRect.top+el.scrollTop;
     const x2=z.left-canvasRect.left+el.scrollLeft,y2=z.top+z.height/2-canvasRect.top+el.scrollTop;
     const mid=x1+(x2-x1)/2;
     const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',`M ${x1} ${y1} H ${mid} V ${y2} H ${x2}`);path.setAttribute('class','bracket-connector');svg.appendChild(path);
   };
   for(const round of b.rounds){for(const m of round){if(m.nextMatchId)draw(byId.get(m.id),byId.get(m.nextMatchId));}}
-  for(const x of (b.byeEntries||[])){if(x.targetMatchId)draw(el.querySelector(`.bracket-bye-entry[data-target-match="${CSS.escape(x.targetMatchId)}"]`),byId.get(x.targetMatchId));}
+  for(const x of (b.byeEntries||[])){if(x.targetMatchId)draw(el.querySelector(`.bracket-bye-entry[data-target-match="${CSS.escape(x.targetMatchId)}"][data-player-id="${CSS.escape(String(x.playerId))}"]`),byId.get(x.targetMatchId),String(x.targetSlot||'red').toLowerCase());}
   el.prepend(svg);
 }
 window.addEventListener('resize',()=>requestAnimationFrame(()=>{drawBracketConnectors();fitBracketToViewport()}));
