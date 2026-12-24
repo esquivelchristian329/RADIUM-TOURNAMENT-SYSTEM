@@ -412,7 +412,7 @@ function selectedAnyoCombos(prefix){return ANYO_WEAPON_OPTIONS.map(([style,key,w
 function setAnyoComboChecks(prefix,arr){const set=new Set(Array.isArray(arr)?arr:[]);ANYO_WEAPON_OPTIONS.forEach(([style,key,weapon])=>{const el=$(prefix+style.replace('-','')+key);if(el)el.checked=set.has(`${style}|${weapon}`)})}
 function combosToStyleWeapons(combos){const out={Traditional:[],'Non-Traditional':[]};(combos||[]).forEach(x=>{const [style,weapon]=String(x).split('|');if(out[style]&&weapon)out[style].push(weapon)});return out}
 function legacyStyleCombos(e){const out=[];for(const style of ['Traditional','Non-Traditional']){const key=style==='Traditional'?'anyoTraditionalWeapons':'anyoNonTraditionalWeapons';for(const w of (Array.isArray(e?.[key])?e[key]:[]))out.push(`${style}|${w}`)}return out}
-$('savePlayer').onclick=()=>{if(data.locked)return alert('Tournament is locked. Unlock with official PIN.');const name=$('pName').value.trim();if(!name)return alert('Full name is required');const playerAge=Math.floor(Number($('pAge').value));if(!Number.isFinite(playerAge)||playerAge<1||playerAge>100)return alert('Enter a valid player age.');const indCombos=selectedAnyoCombos('pInd'),syncCombos=selectedAnyoCombos('pSync');const anyoI=indCombos.length>0||!!$('pAnyoIndividual')?.checked,anyoS=syncCombos.length>0||!!$('pAnyoTeam')?.checked;if((anyoI||anyoS)&&!indCombos.length&&!syncCombos.length)return alert('Select at least one Anyo style and weapon combination.');let id=$('playerId').value||uid();let existing=player(id);const displayId=$('pId').value.trim()||id.slice(0,6).toUpperCase();const duplicate=data.players.find(p=>p.number===displayId&&p.id!==id);if(duplicate)return alert('Player ID already exists. Use a unique Player ID.');const allCombos=[...new Set([...indCombos,...syncCombos])],sw=combosToStyleWeapons(allCombos);const p={id,number:displayId,seed:Number($('pSeed').value)||null,name,nick:$('pNick').value.trim(),sex:$('pSex').value,age:playerAge,birth:'',weight:Number($('pWeight').value)||0,teamId:$('pTeam').value,coach:$('pCoach').value.trim(),photo:$('pPhoto').value.trim(),events:{combat:$('pCombat')?.checked||false,anyoIndividual:anyoI,anyoTeam:anyoS,livestick:$('pLivestick')?.checked||false,anyoTraditional:sw.Traditional.length>0,anyoNonTraditional:sw['Non-Traditional'].length>0,anyoTraditionalWeapons:sw.Traditional,anyoNonTraditionalWeapons:sw['Non-Traditional'],anyoIndividualEvents:indCombos,anyoSynchronizedEvents:syncCombos,anyoWeapons:allCombos[0]?.split('|')[1]||''}};if(existing)Object.assign(existing,p);else data.players.push(p);log(existing?'PLAYER UPDATED':'PLAYER REGISTERED',name);clearPlayer();renderAll();toast('Player saved')};
+$('savePlayer').onclick=()=>{if(data.locked)return alert('Tournament is locked. Unlock with official PIN.');const name=$('pName').value.trim();if(!name)return alert('Full name is required');const playerAge=Math.floor(Number($('pAge').value));if(!Number.isFinite(playerAge)||playerAge<1||playerAge>100)return alert('Enter a valid player age.');const indCombos=selectedAnyoCombos('pInd'),syncCombos=selectedAnyoCombos('pSync');const anyoI=indCombos.length>0||!!$('pAnyoIndividual')?.checked,anyoS=syncCombos.length>0||!!$('pAnyoTeam')?.checked;if((anyoI||anyoS)&&!indCombos.length&&!syncCombos.length)return alert('Select at least one Anyo style and weapon combination.');let id=$('playerId').value||uid();let existing=player(id);const displayId=$('pId').value.trim()||id.slice(-6).toUpperCase();const duplicate=data.players.find(p=>p.number===displayId&&p.id!==id);if(duplicate)return alert('Player ID already exists. Use a unique Player ID.');const allCombos=[...new Set([...indCombos,...syncCombos])],sw=combosToStyleWeapons(allCombos);const p={id,number:displayId,seed:Number($('pSeed').value)||null,name,nick:$('pNick').value.trim(),sex:$('pSex').value,age:playerAge,birth:'',weight:Number($('pWeight').value)||0,teamId:$('pTeam').value,coach:$('pCoach').value.trim(),photo:$('pPhoto').value.trim(),events:{combat:$('pCombat')?.checked||false,anyoIndividual:anyoI,anyoTeam:anyoS,livestick:$('pLivestick')?.checked||false,anyoTraditional:sw.Traditional.length>0,anyoNonTraditional:sw['Non-Traditional'].length>0,anyoTraditionalWeapons:sw.Traditional,anyoNonTraditionalWeapons:sw['Non-Traditional'],anyoIndividualEvents:indCombos,anyoSynchronizedEvents:syncCombos,anyoWeapons:allCombos[0]?.split('|')[1]||''}};if(existing)Object.assign(existing,p);else data.players.push(p);log(existing?'PLAYER UPDATED':'PLAYER REGISTERED',name);clearPlayer();renderAll();toast('Player saved')};
 $('samplePlayers').onclick=()=>{if(data.teams.length===0){data.teams.push({id:uid(),name:'RADIUM CCIS',coach:'Coach RADIUM'});data.teams.push({id:uid(),name:'SAMPLE CLUB',coach:'Coach Sample'})}const names=['Juan Dela Cruz','Pedro Santos','Carlo Reyes','Mark Garcia','Luis Cruz','Angelo Ramos','Miguel Flores','Jose Mendoza'];names.forEach((n,i)=>data.players.push({id:uid(),number:'S'+(i+1),name:n,nick:'',sex:i%2?'Female':'Male',age:16-(i%4),birth:'',weight:40+i,teamId:data.teams[i%data.teams.length].id,coach:'',photo:'',events:{combat:true,anyoIndividual:true,anyoTeam:true,livestick:true,anyoTraditional:true,anyoNonTraditional:true,anyoTraditionalWeapons:['Single Weapon','Double Weapon','Espada y Daga'],anyoNonTraditionalWeapons:['Single Weapon','Double Weapon','Espada y Daga'],anyoIndividualEvents:['Traditional|Single Weapon','Traditional|Double Weapon','Traditional|Espada y Daga','Non-Traditional|Single Weapon','Non-Traditional|Double Weapon','Non-Traditional|Espada y Daga'],anyoSynchronizedEvents:['Traditional|Single Weapon','Traditional|Double Weapon','Traditional|Espada y Daga','Non-Traditional|Single Weapon','Non-Traditional|Double Weapon','Non-Traditional|Espada y Daga'],anyoWeapons:'Single Weapon'}}));save();renderAll();toast('Sample players added')};
 $('samplePlayers').onclick=()=>{if(data.teams.length===0){data.teams.push({id:uid(),name:'RADIUM CCIS',coach:'Coach RADIUM'});data.teams.push({id:uid(),name:'SAMPLE CLUB',coach:'Coach Sample'})}const names=['Juan Dela Cruz','Pedro Santos','Carlo Reyes','Mark Garcia','Luis Cruz','Angelo Ramos','Miguel Flores','Jose Mendoza'];names.forEach((n,i)=>data.players.push({id:uid(),number:'S'+(i+1),name:n,nick:'',sex:i%2?'Female':'Male',age:16-(i%4),birth:'',weight:40+i,teamId:data.teams[i%data.teams.length].id,coach:'',photo:'',events:{combat:true,anyoIndividual:false,anyoTeam:false,livestick:false,anyoWeapons:'Single Weapon'}}));save();renderAll();toast('Sample players added')};
 $('playerSearch').oninput=renderPlayers;
@@ -481,7 +481,7 @@ async function renderPlayers(){
     const cs=registeredCategoryLabels.length?registeredCategoryLabels.map(label=>`<div class="player-registered-category">${esc(label)}</div>`).join(''):'<span class="muted">NO EVENT REGISTRATIONS</span>';
     const att=attMap.get(String(p.teamId))||'EXPECTED';
     const action=readOnly?'<span class="muted">VIEW ONLY</span>':`<button class="btn small" onclick="editPlayer('${p.id}')">EDIT</button> <button class="btn small danger" onclick="deletePlayer('${p.id}')">DELETE</button>`;
-    return `<tr data-player-id="${esc(p.id)}"><td>${esc(p.number)}</td><td><b>${esc(p.name)}</b>${p.nick?'<br><small>'+esc(p.nick)+'</small>':''}</td><td>${esc(p.sex)}</td><td>${age(p.age ?? p.birth)}</td><td>${Number.isFinite(Number(p.weight))?Number(p.weight).toFixed(1)+' kg':'—'}</td><td>${esc(team(p.teamId)?.name||'—')}<br>${statusBadge(att)}</td><td>${statusHtml}</td><td>${esc(cs)}</td><td>${action}</td></tr>`;
+    return `<tr data-player-id="${esc(p.id)}"><td>${esc(p.number)}</td><td><b>${esc(p.name)}</b>${p.nick?'<br><small>'+esc(p.nick)+'</small>':''}</td><td>${esc(p.sex)}</td><td>${age(p.age ?? p.birth)}</td><td>${Number.isFinite(Number(p.weight))?Number(p.weight).toFixed(1)+' kg':'—'}</td><td>${esc(team(p.teamId)?.name||'—')}<br>${statusBadge(att)}</td><td>${statusHtml}</td><td>${cs}</td><td>${action}</td></tr>`;
   }).join('');
   $('playersTable').innerHTML=rows||'<tr><td colspan="9" class="empty">No players.</td></tr>';
 }
@@ -1789,6 +1789,22 @@ function anyoTeamName(r){
   const first=e?.memberIds?.[0];return team(player(first)?.teamId)?.name||'—';
 }
 function anyoScoreKey(v){return Math.round((Number(v)||0)*100)}
+function anyoScoreMetrics(r){
+  const scores=(Array.isArray(r?.scores)?r.scores:[]).map(v=>v==null?null:Number(v));
+  const judgeCount=Math.min(5,Math.max(3,Number(r?.judgeCount)||scores.filter(v=>v!=null).length||5));
+  const active=scores.slice(0,judgeCount).filter(Number.isFinite);
+  let kept=active.slice();
+  if(judgeCount===5&&active.length===5){
+    const sorted=active.slice().sort((a,b)=>a-b);sorted.shift();sorted.pop();kept=sorted;
+  }
+  const rawTotal=active.reduce((a,b)=>a+b,0);
+  const keptTotal=kept.reduce((a,b)=>a+b,0);
+  const storedDeduction=Number(r?.totalDeduction);
+  const deduction=Number.isFinite(storedDeduction)?storedDeduction:Object.entries(r?.deductions||{}).reduce((sum,[k,q])=>sum+(Number(q)||0)*(Number(r?.deductionRates?.[k])||0),0);
+  const finalScore=Math.max(0,keptTotal-deduction);
+  const tieBreakScore=Math.max(0,(judgeCount===5&&active.length===5?rawTotal:keptTotal)-deduction);
+  return {judgeCount,rawTotal,keptTotal,totalDeduction:deduction,finalScore,tieBreakScore};
+}
 function anyoStandings(categoryId){
   const all=(data.anyoResults||[]).filter(r=>String(r.categoryId)===String(categoryId)&&r.finished!==false&&String(r.entryId||r.competitorId||''));
   const grouped=new Map();
@@ -1796,29 +1812,34 @@ function anyoStandings(categoryId){
   const entries=[...grouped.entries()].map(([id,attempts])=>{
     attempts.sort((a,b)=>(Number(a.attemptNumber)||1)-(Number(b.attemptNumber)||1)||new Date(a.finishedAt||a.time||0)-new Date(b.finishedAt||b.time||0));
     const first=attempts[0],latest=attempts[attempts.length-1];
-    return {id,first,latest,attempts,count:attempts.length,score:Number(latest.finalScore??latest.average)||0,initialScore:Number(first.finalScore??first.average)||0};
+    const firstMetrics=anyoScoreMetrics(first),latestMetrics=anyoScoreMetrics(latest);
+    return {id,first,latest,attempts,count:attempts.length,score:latestMetrics.finalScore,tieBreakScore:latestMetrics.tieBreakScore,initialScore:firstMetrics.finalScore,initialTieBreakScore:firstMetrics.tieBreakScore};
   });
-  const rankByScore=(arr,key)=>{const sorted=arr.slice().sort((a,b)=>Number(b[key])-Number(a[key])||String(a.id).localeCompare(String(b.id)));let prev=null,rank=0;sorted.forEach((x,i)=>{const k=anyoScoreKey(x[key]);if(prev===null||k!==prev)rank=i+1;x.rank=rank;prev=k});return sorted};
-  const initial=rankByScore(entries,'initialScore');
-  const initialGroups=new Map();initial.forEach(x=>{const k=anyoScoreKey(x.initialScore);if(!initialGroups.has(k))initialGroups.set(k,[]);initialGroups.get(k).push(x)});
+  const rankByScore=(arr,key,tieKey)=>{
+    const sorted=arr.slice().sort((a,b)=>Number(b[key])-Number(a[key])||Number(b[tieKey])-Number(a[tieKey])||String(a.id).localeCompare(String(b.id)));
+    let prev=null,rank=0;
+    sorted.forEach((x,i)=>{const k=anyoScoreKey(x[key])+'|'+anyoScoreKey(x[tieKey]);if(prev===null||k!==prev)rank=i+1;x.rank=rank;prev=k});
+    return sorted;
+  };
+  // First compare the normal score (three counted judges). Only an exact tie
+  // is broken by restoring the two slashed scores and totaling all five.
+  const initial=rankByScore(entries,'initialScore','initialTieBreakScore');
+  const initialGroups=new Map();initial.forEach(x=>{const k=anyoScoreKey(x.initialScore)+'|'+anyoScoreKey(x.initialTieBreakScore);if(!initialGroups.has(k))initialGroups.set(k,[]);initialGroups.get(k).push(x)});
   const pending=new Set();
   for(const group of initialGroups.values()){
     if(group.length<2)continue;
     const positions=group.map(x=>x.rank);
     if(Math.min(...positions)>4)continue;
-    // Everyone in an initial medal-place tie must repeat. The original score is
-    // retained as the first attempt; each additional saved performance is a repeat.
+    // Only unresolved ties after the five-judge restoration require repeats.
     if(group.some(x=>x.count<2))group.forEach(x=>pending.add(x.id));
   }
-  const sorted=rankByScore(entries,'score');
-  const currentGroups=new Map();sorted.forEach(x=>{const k=anyoScoreKey(x.score);if(!currentGroups.has(k))currentGroups.set(k,[]);currentGroups.get(k).push(x)});
+  const sorted=rankByScore(entries,'score','tieBreakScore');
+  const currentGroups=new Map();sorted.forEach(x=>{const k=anyoScoreKey(x.score)+'|'+anyoScoreKey(x.tieBreakScore);if(!currentGroups.has(k))currentGroups.set(k,[]);currentGroups.get(k).push(x)});
   for(const group of currentGroups.values()){
     if(group.length<2)continue;
     const positions=group.map(x=>x.rank);
     if(Math.min(...positions)<=4)group.forEach(x=>pending.add(x.id));
   }
-  // A tied medal group stays pending until every tied entry has a repeat attempt;
-  // if the repeat scores are still tied in a medal position, repeat again.
   return sorted.map(x=>{
     const tiePending=pending.has(x.id);
     const medal=x.rank===1?'GOLD':x.rank===2?'SILVER':(x.rank===3||x.rank===4)?'BRONZE':'';
@@ -1828,8 +1849,8 @@ function anyoStandings(categoryId){
 }
 function anyoAttemptDetailsHtml(attempts,openForPrint=false){
   const ordered=(attempts||[]).slice().sort((a,b)=>(Number(a.attemptNumber)||1)-(Number(b.attemptNumber)||1)||new Date(a.finishedAt||a.time||0)-new Date(b.finishedAt||b.time||0));
-  const rows=ordered.map((a,i)=>{const d=a.deductions||{},rates=a.deductionRates||{};const qty=k=>Number(d[k]||0);const amt=k=>qty(k)*(Number(rates[k])||0);const total=Number(a.totalDeduction)||(['tv','dv','lv','fp'].reduce((sum,k)=>sum+amt(k),0));return `<tr><td>${Number(a.attemptNumber)||i+1}</td>${[0,1,2,3,4].map(j=>`<td>${a.scores?.[j]!=null?Number(a.scores[j]).toFixed(1):'—'}</td>`).join('')}<td>${Number(a.judgeAverage??a.average??0).toFixed(2)}</td><td>${qty('tv')} / ${amt('tv').toFixed(2)}</td><td>${qty('dv')} / ${amt('dv').toFixed(2)}</td><td>${qty('lv')} / ${amt('lv').toFixed(2)}</td><td>${qty('fp')} / ${amt('fp').toFixed(2)}</td><td>${total.toFixed(2)}</td><td>${Number(a.finalScore??a.average??0).toFixed(2)}</td><td>${esc(a.elapsedTime||'—')}</td></tr>`}).join('');
-  return `<details class="anyo-attempt-details" ${openForPrint?'open':''}><summary>VIEW ${ordered.length} ATTEMPT(S): JUDGE SCORES &amp; DEDUCTIONS</summary><div class="table-wrap"><table class="anyo-attempt-table"><thead><tr><th>ATTEMPT</th><th>J1</th><th>J2</th><th>J3</th><th>J4</th><th>J5</th><th>JUDGE AVG.</th><th>TV QTY / AMT</th><th>DV QTY / AMT</th><th>LV QTY / AMT</th><th>OV QTY / AMT</th><th>TOTAL DEDUCTION</th><th>FINAL SCORE</th><th>TIME</th></tr></thead><tbody>${rows||'<tr><td colspan="14">No saved attempts.</td></tr>'}</tbody></table></div></details>`;
+  const rows=ordered.map((a,i)=>{const d=a.deductions||{},rates=a.deductionRates||{},m=anyoScoreMetrics(a);const qty=k=>Number(d[k]||0);const amt=k=>qty(k)*(Number(rates[k])||0);const total=Number(a.totalDeduction)||(['tv','dv','lv','fp'].reduce((sum,k)=>sum+amt(k),0));return `<tr><td>${Number(a.attemptNumber)||i+1}</td>${[0,1,2,3,4].map(j=>`<td>${a.scores?.[j]!=null?Number(a.scores[j]).toFixed(1):'—'}</td>`).join('')}<td>${m.keptTotal.toFixed(2)}</td><td>${qty('tv')} / ${amt('tv').toFixed(2)}</td><td>${qty('dv')} / ${amt('dv').toFixed(2)}</td><td>${qty('lv')} / ${amt('lv').toFixed(2)}</td><td>${qty('fp')} / ${amt('fp').toFixed(2)}</td><td>${total.toFixed(2)}</td><td>${m.finalScore.toFixed(2)}</td><td>${esc(a.elapsedTime||'—')}</td></tr>`}).join('');
+  return `<details class="anyo-attempt-details" ${openForPrint?'open':''}><summary>VIEW ${ordered.length} ATTEMPT(S): JUDGE SCORES &amp; DEDUCTIONS</summary><div class="table-wrap"><table class="anyo-attempt-table"><thead><tr><th>ATTEMPT</th><th>J1</th><th>J2</th><th>J3</th><th>J4</th><th>J5</th><th>COUNTED JUDGES TOTAL</th><th>TV QTY / AMT</th><th>DV QTY / AMT</th><th>LV QTY / AMT</th><th>OV QTY / AMT</th><th>TOTAL DEDUCTION</th><th>FINAL SCORE</th><th>TIME</th></tr></thead><tbody>${rows||'<tr><td colspan="14">No saved attempts.</td></tr>'}</tbody></table></div></details>`;
 }
 function ordinalRank(n){const x=Number(n)||0;const mod100=x%100;if(mod100>=11&&mod100<=13)return x+'TH';switch(x%10){case 1:return x+'ST';case 2:return x+'ND';case 3:return x+'RD';default:return x+'TH'}}
 function startAnyoRepeat(categoryId,entryId){
@@ -1882,8 +1903,8 @@ function categoryResultsHtml(categoryId){
   const event=resultEventType(c), title=esc(c.name||'Category');
   if(event==='ANYO'){
     const rows=anyoStandings(categoryId);
-    const body=rows.map(r=>`<tr class="${r.tiePending?'result-tie-pending':''}"><td>${esc(r.rankLabel)}</td><td>${esc(anyoEntryDisplayName(r.latest))}</td><td>${esc(anyoTeamName(r.latest))}</td>${[0,1,2,3,4].map(i=>`<td>${r.latest.scores?.[i]!=null?Number(r.latest.scores[i]).toFixed(1):'—'}</td>`).join('')}<td>${Number(r.latest.judgeAverage??r.latest.average??0).toFixed(2)}</td><td>${Number(r.latest.totalDeduction||0).toFixed(2)}</td><td><b>${Number(r.latest.finalScore||0).toFixed(2)}</b></td><td>${esc(r.latest.elapsedTime||'—')}</td><td>${r.count}</td><td><b>${esc(r.remarks)}</b>${r.tiePending?`<br><button class="btn small primary" type="button" onclick="startAnyoRepeat('${esc(categoryId)}','${esc(r.id)}')">REPEAT PERFORMANCE</button>`:''}${anyoAttemptDetailsHtml(r.attempts,false)}</td></tr>`).join('');
-    return `<div class="category-result-heading"><div><h3>${title}</h3><div class="category-result-meta">ANYO • ${rows.length} performer/entry(s) • each saved attempt is retained; latest attempt is used for current ranking</div></div><span class="result-event-badge">ANYO RESULTS</span></div><div class="table-wrap"><table class="category-results-table"><thead><tr><th>RANK</th><th>PERFORMER / ENTRY</th><th>TEAM / SCHOOL</th><th>J1</th><th>J2</th><th>J3</th><th>J4</th><th>J5</th><th>JUDGE AVG.</th><th>DEDUCTION</th><th>FINAL SCORE</th><th>TIME</th><th>ATTEMPTS</th><th>MEDAL / REMARKS</th></tr></thead><tbody>${body||'<tr><td colspan="14" class="category-results-empty">No completed Anyo performances in this category.</td></tr>'}</tbody></table></div>`;
+    const body=rows.map(r=>`<tr class="${r.tiePending?'result-tie-pending':''}"><td>${esc(r.rankLabel)}</td><td>${esc(anyoEntryDisplayName(r.latest))}</td><td>${esc(anyoTeamName(r.latest))}</td>${[0,1,2,3,4].map(i=>`<td>${r.latest.scores?.[i]!=null?Number(r.latest.scores[i]).toFixed(1):'—'}</td>`).join('')}<td>${anyoScoreMetrics(r.latest).keptTotal.toFixed(2)}</td><td>${anyoScoreMetrics(r.latest).totalDeduction.toFixed(2)}</td><td><b>${anyoScoreMetrics(r.latest).finalScore.toFixed(2)}</b></td><td>${esc(r.latest.elapsedTime||'—')}</td><td>${r.count}</td><td><b>${esc(r.remarks)}</b>${r.tiePending?`<br><button class="btn small primary" type="button" onclick="startAnyoRepeat('${esc(categoryId)}','${esc(r.id)}')">REPEAT PERFORMANCE</button>`:''}${anyoAttemptDetailsHtml(r.attempts,false)}</td></tr>`).join('');
+    return `<div class="category-result-heading"><div><h3>${title}</h3><div class="category-result-meta">ANYO • ${rows.length} performer/entry(s) • each saved attempt is retained; latest attempt is used for current ranking</div></div><span class="result-event-badge">ANYO RESULTS</span></div><div class="table-wrap"><table class="category-results-table"><thead><tr><th>RANK</th><th>PERFORMER / ENTRY</th><th>TEAM / SCHOOL</th><th>J1</th><th>J2</th><th>J3</th><th>J4</th><th>J5</th><th>COUNTED JUDGES TOTAL</th><th>DEDUCTION</th><th>FINAL SCORE</th><th>TIME</th><th>ATTEMPTS</th><th>MEDAL / REMARKS</th></tr></thead><tbody>${body||'<tr><td colspan="14" class="category-results-empty">No completed Anyo performances in this category.</td></tr>'}</tbody></table></div>`;
   }
   const rows=combativeStandings(categoryId);
   const body=rows.map(r=>`<tr><td>${r.rank?esc(ordinalRank(r.rank)): '—'}</td><td>${esc(r.medal||'—')}</td><td>${esc(player(r.id)?.name||r.id||'—')}</td><td>${esc(team(player(r.id)?.teamId)?.name||'—')}</td><td>${r.matches||0}</td><td>${r.wins||0}</td><td>${r.losses||0}</td><td>${esc(r.remarks)}</td></tr>`).join('');
@@ -1913,8 +1934,8 @@ function printCategoryResultSheets(categoryIds){
   const sheets=ids.map(id=>{const c=resultCategoryFor(id);if(!c)return '';const event=resultEventType(c);
     if(event==='ANYO'){
       const rows=anyoStandings(id);
-      const body=rows.map(r=>`<tr><td>${esc(r.rankLabel)}</td><td>${esc(anyoEntryDisplayName(r.latest))}</td><td>${esc(anyoTeamName(r.latest))}</td>${[0,1,2,3,4].map(i=>`<td>${r.latest.scores?.[i]!=null?Number(r.latest.scores[i]).toFixed(1):'—'}</td>`).join('')}<td>${Number(r.latest.judgeAverage??r.latest.average??0).toFixed(2)}</td><td>${Number(r.latest.totalDeduction||0).toFixed(2)}</td><td><b>${Number(r.latest.finalScore||0).toFixed(2)}</b></td><td>${esc(r.latest.elapsedTime||'—')}</td><td>${r.count}</td><td><b>${esc(r.remarks)}</b>${anyoAttemptDetailsHtml(r.attempts,true)}</td></tr>`).join('');
-      return `<section class="print-sheet"><h1>${esc(title)}</h1><h2>ANYO OFFICIAL CATEGORY RESULTS</h2><div class="meta">${esc(c.name)}${meta?' • '+meta:''}</div><table><thead><tr><th>RANK</th><th>PERFORMER / ENTRY</th><th>TEAM / SCHOOL</th><th>J1</th><th>J2</th><th>J3</th><th>J4</th><th>J5</th><th>JUDGE AVG.</th><th>DEDUCTION</th><th>FINAL SCORE</th><th>TIME</th><th>ATTEMPTS</th><th>MEDAL / REMARKS</th></tr></thead><tbody>${body||'<tr><td colspan="14">No completed performances.</td></tr>'}</tbody></table><p class="print-note">Medal-position ties require repeat performances. Equal scores outside medal positions retain the same rank.</p><div class="signature"><div>TABLE OFFICIAL</div><div>TOURNAMENT MANAGER</div></div></section>`;
+      const body=rows.map(r=>`<tr><td>${esc(r.rankLabel)}</td><td>${esc(anyoEntryDisplayName(r.latest))}</td><td>${esc(anyoTeamName(r.latest))}</td>${[0,1,2,3,4].map(i=>`<td>${r.latest.scores?.[i]!=null?Number(r.latest.scores[i]).toFixed(1):'—'}</td>`).join('')}<td>${anyoScoreMetrics(r.latest).keptTotal.toFixed(2)}</td><td>${anyoScoreMetrics(r.latest).totalDeduction.toFixed(2)}</td><td><b>${anyoScoreMetrics(r.latest).finalScore.toFixed(2)}</b></td><td>${esc(r.latest.elapsedTime||'—')}</td><td>${r.count}</td><td><b>${esc(r.remarks)}</b>${anyoAttemptDetailsHtml(r.attempts,true)}</td></tr>`).join('');
+      return `<section class="print-sheet"><h1>${esc(title)}</h1><h2>ANYO OFFICIAL CATEGORY RESULTS</h2><div class="meta">${esc(c.name)}${meta?' • '+meta:''}</div><table><thead><tr><th>RANK</th><th>PERFORMER / ENTRY</th><th>TEAM / SCHOOL</th><th>J1</th><th>J2</th><th>J3</th><th>J4</th><th>J5</th><th>COUNTED JUDGES TOTAL</th><th>DEDUCTION</th><th>FINAL SCORE</th><th>TIME</th><th>ATTEMPTS</th><th>MEDAL / REMARKS</th></tr></thead><tbody>${body||'<tr><td colspan="14">No completed performances.</td></tr>'}</tbody></table><p class="print-note">Medal-position ties require repeat performances. Equal scores outside medal positions retain the same rank.</p><div class="signature"><div>TABLE OFFICIAL</div><div>TOURNAMENT MANAGER</div></div></section>`;
     }
     const rows=combativeStandings(id);
     const body=rows.map(r=>`<tr><td>${r.rank?esc(ordinalRank(r.rank)):'—'}</td><td>${esc(r.medal||'—')}</td><td>${esc(player(r.id)?.name||r.id||'—')}</td><td>${esc(team(player(r.id)?.teamId)?.name||'—')}</td><td>${r.matches||0}</td><td>${r.wins||0}</td><td>${r.losses||0}</td><td>${esc(r.remarks)}</td></tr>`).join('');
@@ -2057,7 +2078,7 @@ window.__RADIUM_GET_DATA=function(){return data};
 window.RADIUM_STATE=()=>data;
 window.__RADIUM_SET_DATA=function(next,opts={}){if(!next||typeof next!=='object')return false;const incomingSetup={...(next.setup||{})};if(!incomingSetup.competitionProgram)incomingSetup.competitionProgram='GENERAL';data={...createFreshData(),...next,version:16,setup:{...createFreshData().setup,...incomingSetup},teams:Array.isArray(next.teams)?next.teams:[],players:Array.isArray(next.players)?next.players:[],categories:Array.isArray(next.categories)?next.categories:[],registrations:Array.isArray(next.registrations)?next.registrations:[],categoryPlayers:Array.isArray(next.categoryPlayers)?next.categoryPlayers:[],results:Array.isArray(next.results)?next.results:[],medals:Array.isArray(next.medals)?next.medals:[],audit:Array.isArray(next.audit)?next.audit:[],anyoResults:Array.isArray(next.anyoResults)?next.anyoResults:[],weighIns:next.weighIns&&typeof next.weighIns==='object'&&!Array.isArray(next.weighIns)?next.weighIns:{},anyoEntries:Array.isArray(next.anyoEntries)?next.anyoEntries:[]};normalizeBracketPlayerIds();if(!opts.fromCloud)save();window.RADIUM_DRAW_LOTS?.refreshVisibility?.();return true};
 window.renderAll=renderAll;
-window.RADIUM_MAIN_READY=true;rebuildAnyoMedals();syncCategoryFields();togglePlayerAnyoWeapon();if(data.locked)document.body.classList.add('locked');renderAll();const __initialParams=new URLSearchParams(location.search);const initialView=__initialParams.get('view');
+window.RADIUM_MAIN_READY=true;if(typeof rebuildAnyoMedals==='function')rebuildAnyoMedals();syncCategoryFields();togglePlayerAnyoWeapon();if(data.locked)document.body.classList.add('locked');renderAll();const __initialParams=new URLSearchParams(location.search);const initialView=__initialParams.get('view');
 if(initialView==='bracket')showPage('bracketPage');
 else if(initialView==='anyo')showPage('anyoPage');
 else if(initialView==='queue'){showPage('queuePage');}

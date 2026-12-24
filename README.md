@@ -5,6 +5,11 @@ A web-based tournament management and scoring system designed for **Karate and A
 
 The project provides tournament setup, athlete/team registration, category management, single-elimination brackets, live scoring, results, staff/accounting support, and Supabase-backed cloud persistence.
 
+### V132 update
+- Batched high-volume Supabase synchronization writes to reduce request count.
+- Added Control Center Tournament Lock / Unlock with persistent Supabase state and database-side write guards.
+- Added an index for Anyo performance category lookups.
+
 > **Project status:** Active development. Features and database scripts are versioned and may change as tournament requirements evolve.
 
 ---
@@ -613,3 +618,4 @@ Always validate the system against the rules and procedures of the organization 
 
 
 V122 BYE category compatibility patch: recognizes legacy single-elimination mode labels and infers legacy single-elimination topology from persisted BYE entries linked to later-round matches, while explicitly excluding round-robin and double-elimination formats.
+\n\n## V133 — Event-driven Supabase sync\nV133 prevents unchanged tournament data from triggering repeat database pushes. It queues a follow-up save only when tournament data actually changes during an active save. See `README-V133-EVENT-DRIVEN-SYNC-FIX.txt`.\n

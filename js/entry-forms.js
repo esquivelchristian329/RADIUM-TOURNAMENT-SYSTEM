@@ -450,8 +450,14 @@
     return rows;
   }
 
+  let xlsxLoading=null;
+  function loadXlsx(){
+    if(window.XLSX)return Promise.resolve();
+    return xlsxLoading||(xlsxLoading=new Promise(done=>{const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.onload=done;s.onerror=()=>{s.remove();xlsxLoading=null;done()};document.head.append(s)}));
+  }
   async function parseWorkbook(buf,name){
     if(/\.csv$/i.test(name))return parseCsv(new TextDecoder().decode(buf));
+    await loadXlsx();
     if(/\.docx$/i.test(name))return await parseDocx(buf);
     if(/\.doc$/i.test(name))throw new Error('Legacy .doc files are not supported in the browser importer. Please save the Word file as .docx and upload it again.');
     if(!window.XLSX)throw new Error('Excel reader is not available. Check the internet connection and reload RADIUM.');

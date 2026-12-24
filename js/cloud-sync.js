@@ -4,12 +4,13 @@
 (function(){
   'use strict';
   function ensureEmergencyBanner(){let el=document.getElementById('radiumEmergencyBanner');if(el)return el;el=document.createElement('div');el.id='radiumEmergencyBanner';el.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99999;padding:9px 16px;border-radius:999px;background:#8a1c1c;color:#fff;font:700 12px Arial,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25);display:none;max-width:92vw;text-align:center;';document.body?.appendChild(el);return el}
-  function updateEmergencyBanner(){const el=ensureEmergencyBanner();if(!el)return;const offline=navigator.onLine===false;const pending=!!window.RADIUM_CLOUD?.state?.pendingCount;const syncing=!!window.RADIUM_CLOUD?.state?.syncing;if(offline||pending){el.textContent=offline?'🔴 OFFLINE — EMERGENCY MODE • Data protected locally':'🟡 SYNC PENDING — Waiting for Supabase confirmation';el.style.display='block';el.style.background=offline?'#8a1c1c':'#8a6500';}else if(syncing){el.textContent='🔄 SYNCING TO SUPABASE…';el.style.display='block';el.style.background='#1456a0';}else el.style.display='none'}
+  function updateEmergencyBanner(){const el=ensureEmergencyBanner();if(!el)return;const offline=navigator.onLine===false;const pending=!!window.RADIUM_CLOUD?.state?.unsaved;const syncing=!!window.RADIUM_CLOUD?.state?.syncing;if(offline||pending){el.textContent=offline?'🔴 OFFLINE — keep this page open. Changes are not saved yet.':'🟡 NOT SAVED YET — retrying. Keep this page open.';el.style.display='block';el.style.background=offline?'#8a1c1c':'#8a6500';}else if(syncing){el.textContent='🔄 SYNCING TO SUPABASE…';el.style.display='block';el.style.background='#1456a0';}else el.style.display='none'}
   const ID_KEY='RADIUM_SUPABASE_TOURNAMENT_ID';
   const uid=()=>`tmp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
   const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   function replaceIds(obj,from,to){if(!obj||from===to)return;const seen=new WeakSet();const walk=v=>{if(!v||typeof v!=='object'||seen.has(v))return;seen.add(v);for(const k of Object.keys(v)){if(typeof v[k]==='string'&&v[k]===from)v[k]=to;else if(typeof v[k]==='object')walk(v[k]);}};walk(obj);}
-  let timer=null,syncing=false,startingPush=false,initialized=false,categoryDeleteInProgress=false,syncAgain=false,changeVersion=0;
+  let retryTimer=null,attempts=0;
+  let timer=null,syncing=false,startingPush=false,initialized=false,categoryDeleteInProgress=false,syncAgain=false,changeVersion=0,lastSavedSignature=null,activePushSignature=null;
   const activeId=()=>String(cloud?.state?.tournamentId||'');
   const cleanId=id=>UUID.test(String(id||''))?String(id):uid();
   async function hashPin(pin){const bytes=new TextEncoder().encode(String(pin||''));const hash=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('');}
@@ -224,6 +225,25 @@
   async function emergencyClear(){return true}
   function emergencyMessage(){return 'SUPABASE REQUIRED • Tournament changes are not saved while offline.'}
   function browserOnline(){return typeof navigator==='undefined'||navigator.onLine!==false;}
+  const known={teams:new Set(),players:new Set(),categories:new Set(),matches:new Set(),anyo_entries:new Set()};
+  const forgetKnown=()=>Object.values(known).forEach(x=>x.clear());
+  const newUuid=()=>'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(Number(c)^(crypto.getRandomValues(new Uint8Array(1))[0]&(15>>(Number(c)/4)))).toString(16));
+  // Replace temporary ids everywhere (values, "a|b" keys) in one pass.
+  function remapIds(obj,map){
+    const swap=v=>map.get(v)||v;
+    const seen=new WeakSet();
+    const walk=o=>{
+      if(!o||typeof o!=='object'||seen.has(o))return;seen.add(o);
+      for(const k of Object.keys(o)){
+        let v=o[k];
+        if(typeof v==='string')v=o[k]=v.includes('|')?v.split('|').map(swap).join('|'):swap(v);
+        else walk(v);
+        if(!Array.isArray(o)){const nk=k.split('|').map(swap).join('|');if(nk!==k){o[nk]=v;delete o[k];}}
+      }
+    };
+    walk(obj);
+  }
+  let remapped=false;
   const cloud={
     state:{ready:false,syncing:false,lastSync:null,lastError:null,tournamentId:null,loaded:false,dirty:false,pendingCount:0},
     async init(){
@@ -243,9 +263,24 @@
       }
     },
     getId(){return String(this.state.tournamentId||'')},
-    setId(id){this.state.tournamentId=id||null;updateTournamentIdBadge(this.state.tournamentId)},
-    clearId(){this.state.tournamentId=null;this.state.loaded=false;updateTournamentIdBadge(null)},
+    setId(id){if(String(this.state.tournamentId||'')!==String(id||'')){lastSavedSignature=null;this.state.loaded=false;forgetKnown();}this.state.tournamentId=id||null;updateTournamentIdBadge(this.state.tournamentId)},
+    clearId(){forgetKnown();this.state.tournamentId=null;this.state.loaded=false;this.state.tournamentLocked=false;updateTournamentIdBadge(null)},
+    async setTournamentLock(locked){
+      if(!(await this.init()))throw new Error('Supabase is not configured.');
+      if(role()!=='admin')throw new Error('Only a RADIUM Admin can lock or unlock the tournament.');
+      const tid=this.getId();if(!tid)throw new Error('No active tournament selected.');
+      const r=await window.RADIUM_DB.rpc('radium_set_tournament_lock',{p_tournament_id:tid,p_locked:!!locked});
+      if(r.error)throw r.error;
+      const next=!!r.data;
+      this.state.tournamentLocked=next;
+      const current=window.__RADIUM_GET_DATA?.();if(current)current.locked=next;
+      document.body.classList.toggle('locked',String(this.state.assignedStatus||'').toLowerCase()==='active'||next);
+      window.renderAll?.();
+      return next;
+    },
     payload(){const x=JSON.parse(JSON.stringify(window.__RADIUM_GET_DATA?window.__RADIUM_GET_DATA():fresh()));if(x.setup){delete x.setup.pin;delete x.setup.scoreboardLogos;}delete x.autoBackups;delete x.resultUndo;x.tournamentId=this.getId()||x.tournamentId||null;x.storageNamespace=null;x._cloud={version:3,clientSavedAt:Date.now(),savedAt:new Date().toISOString()};return x},
+    signatureOf(value){const x=JSON.parse(JSON.stringify(value||{}));delete x._cloud;return JSON.stringify(x)},
+    currentSignature(){return this.signatureOf(this.payload())},
     setStatus(text,ok,errorText){setTimeout(updateEmergencyBanner,0);const el=document.getElementById('dbTournamentState');if(el)el.textContent=text;const err=document.getElementById('dbStatusError');if(err){err.hidden=!errorText;err.textContent=errorText||''}},
     errorText(e){const raw=e?.message||e?.details?.message||e?.details?.hint||String(e||'Unknown error');return role()==='admin'?raw:'Please check the tournament connection and try again.'},
     async deleteCategory(categoryId){
@@ -273,19 +308,35 @@
       if(!tid||!state)throw new Error('Tournament ID is missing.');
       const db=window.RADIUM_DB;
       const fail=async(label,r)=>{if(r?.error)throw new Error(label+': '+this.errorText(r.error));return r};
+      // Records deleted by another device or screen must not be saved back. Remove them, and
+      // everything connected to them, from this copy before anything is written.
+      const gone={};
+      await Promise.all(['teams','players','categories','anyo_entries'].map(async table=>{
+        gone[table]=new Set();if(!known[table].size)return;
+        const now=await fail(table+' (check)',await db.select(table,{select:'id',eq:{tournament_id:tid}}));
+        const present=new Set((now.data||[]).map(x=>x.id));
+        for(const id of known[table])if(!present.has(id))gone[table].add(id);
+      }));
+      if(Object.values(gone).some(set=>set.size)){
+        for(const target of new Set([state,window.__RADIUM_GET_DATA?.()]))if(target)dropDeleted(target,gone);
+        for(const [table,set] of Object.entries(gone))set.forEach(id=>known[table].delete(id));
+        remapped=true;
+      }
       const materialize=async(table,rows,label)=>{
-        const out=[];
-        for(const original of rows){
-          const row={...original}; const oldId=row.id;
-          if(UUID.test(String(oldId||''))){out.push(row);continue}
-          delete row.id;
-          const r=await fail(label,await db.insert(table,row));
-          const made=r.data?.[0]; if(!made?.id)throw new Error(label+': Supabase did not return the generated ID.');
-          out.push({...row,id:made.id});
-          if(oldId) replaceIds(state,oldId,made.id);
+        const map=new Map();
+        const out=rows.map(original=>{
+          const row={...original};
+          if(!UUID.test(String(row.id||''))){const id=newUuid();if(row.id)map.set(String(row.id),id);row.id=id;}
+          return row;
+        });
+        if(out.length) await fail(label,await db.upsertNoReturn(table,out,{onConflict:'id'}));
+        if(known[table])out.forEach(x=>known[table].add(x.id));
+        if(map.size){
+          // Update the on-screen data too, so the next save does not insert the same records again.
+          remapIds(state,map);
+          const live=window.__RADIUM_GET_DATA?.();if(live&&live!==state)remapIds(live,map);
+          remapped=true;
         }
-        const existing=out.filter(x=>UUID.test(String(x.id||'')));
-        if(existing.length) await fail(label,await db.upsertNoReturn(table,existing,{onConflict:'id'}));
         return out;
       };
       const splitName=name=>{const a=String(name||'').trim().split(/\s+/).filter(Boolean);if(a.length<=1)return{first:a[0]||'Player',middle:null,last:'Player'};return{first:a[0],middle:a.length>2?a.slice(1,-1).join(' '):null,last:a[a.length-1]}};
@@ -313,8 +364,8 @@
         if(byDivision.Individual.length||byDivision.Synchronized.length||e.anyoIndividual===true||e.anyoTeam===true)managedAnyoPlayers.add(String(p.id));
         for(const division of ['Individual','Synchronized'])for(const combo of byDivision[division]){const [style,weapon]=String(combo).split('|');if(style&&weapon)anyoEventRows.push({tournament_id:tid,player_id:p.id,division,style,weapon});}
       }
-      for(const pid of managedAnyoPlayers)await fail('Anyo player event cleanup',await db.remove('player_anyo_events',{tournament_id:tid,player_id:pid}));
-      if(anyoEventRows.length)await fail('Anyo player events sync',await db.insert('player_anyo_events',anyoEventRows));
+      if(managedAnyoPlayers.size)await fail('Anyo player event cleanup',await db.removeIn('player_anyo_events','player_id',[...managedAnyoPlayers],{tournament_id:tid}));
+      if(anyoEventRows.length)await fail('Anyo player events sync',await db.insertNoReturn('player_anyo_events',anyoEventRows));
       const depedPekaf=String(state.setup?.competitionProgram||'').toUpperCase()==='DEPED_PEKAF';
       const cats0=(state.categories||[]).map(c=>({id:c.id,tournament_id:tid,name:String(c.name||'Category'),event_type:c.event==='Arnis Anyo'?'Anyo':(c.event==='Livestick'?'Livestick':'Combative'),gender:c.sex||null,event_number:c.eventNumber||c.number||null,judges:Math.min(5,Math.max(3,Number(c.judges)||5)),preset:c.preset||null,weight_required:c.event!=='Arnis Anyo'&&depedPekaf?true:!!(c.weightRequired||c.requireWeight||c.weightFrom>0||c.weightTo<999),bracket_by:c.event!=='Arnis Anyo'&&depedPekaf?'weight':(c.bracketBy||null),bracket:c.bracket||{},age_min:Number.isFinite(Number(c.ageFrom))?Number(c.ageFrom):null,age_max:Number.isFinite(Number(c.ageTo))?Number(c.ageTo):null,weight_min:Number.isFinite(Number(c.weightFrom))?Number(c.weightFrom):null,weight_max:Number.isFinite(Number(c.weightTo))?Number(c.weightTo):null,division:c.anyoType||null,style:c.anyoStyle||null,weapon:c.anyoWeapon||null,scoring_type:c.event==='Arnis Anyo'?'judge_average':'combat',rules:{draw:c.draw||'random',weightRequired:c.event!=='Arnis Anyo'&&depedPekaf?true:!!c.weightRequired},status:'active'}));
       const cats=await materialize('categories',cats0,'Categories sync'); const catIds=new Set(cats.map(c=>c.id));
@@ -340,7 +391,7 @@
       // category_players intentionally has no tournament_id column; category_id is
       // scoped through the tournament's categories. Never replace a saved seed or
       // draw number with null merely because the browser state is stale.
-      const existingCategoryPlayersRes=await db.select('category_players',{select:'category_id,player_id,seed,draw_number,draw_type,drawn_at,status'});
+      const existingCategoryPlayersRes=await db.selectIn('category_players',{select:'category_id,player_id,seed,draw_number,draw_type,drawn_at,status'},'category_id',[...catIds]);
       if(existingCategoryPlayersRes?.error)throw existingCategoryPlayersRes.error;
       const existingCategoryPlayers=new Map((existingCategoryPlayersRes.data||[]).map(x=>[String(x.category_id)+'|'+String(x.player_id),x]));
       const cp=[];
@@ -377,11 +428,17 @@
       // order when the user changes tabs or refreshes. Stale registration rows are
       // harmless because bracket loading still filters by active registration and
       // verified weigh-in. Other event types retain the existing cleanup behavior.
-      for(const c of cats){
-        const depedCombative=depedPekaf&&String((state.categories||[]).find(x=>String(x.id)===String(c.id))?.event||'')!=='Arnis Anyo'&&String((state.categories||[]).find(x=>String(x.id)===String(c.id))?.event||'')!=='Livestick';
-        if(!depedCombative)await fail('Category players cleanup',await db.remove('category_players',{category_id:c.id}));
-      }
+      const categoryIdsToRefresh=cats.filter(c=>{
+        const source=(state.categories||[]).find(x=>String(x.id)===String(c.id));
+        return !(depedPekaf&&String(source?.event||'')!=='Arnis Anyo'&&String(source?.event||'')!=='Livestick');
+      }).map(c=>c.id);
       if(cp.length)await fail('Category players sync',await db.upsertNoReturn('category_players',cp,{onConflict:'category_id,player_id'}));
+      // Remove only roster rows for players this browser knows about, after the new rows are safely written.
+      const wanted=new Set(cp.map(x=>String(x.category_id)+'|'+String(x.player_id)));
+      for(const categoryId of categoryIdsToRefresh){
+        const gone=[...existingCategoryPlayers.values()].filter(x=>String(x.category_id)===String(categoryId)&&!wanted.has(String(x.category_id)+'|'+String(x.player_id))&&(playerIds.has(x.player_id)||known.players.has(x.player_id))).map(x=>x.player_id);
+        if(gone.length)await fail('Category players cleanup',await db.removeIn('category_players','player_id',gone,{category_id:categoryId}));
+      }
       // Normalize Anyo competition entries. Individual entries are derived from player registrations;
       // Synchronized/Mixed entries come from the dedicated registration UI.
       // Preserve Supabase Anyo draw order if the browser state is stale.
@@ -452,7 +509,7 @@
       if(!preserveCloudAnyoEntries && memberRows0.length){
         const savedMembers=await fail('Anyo entry members read',await db.select('anyo_entry_members',{select:'entry_id,player_id',eq:{tournament_id:tid}}));
         const savedMemberKeys=new Set((savedMembers.data||[]).map(m=>String(m.entry_id)+'|'+String(m.player_id)));
-        const missingMembers=memberRows0.filter(m=>!savedMemberKeys.has(String(m.entry_id)+'|'+String(m.player_id)));
+        const liveEntries=new Set(anyoEntries.map(e=>String(e.id)));const missingMembers=memberRows0.filter(m=>liveEntries.has(String(m.entry_id))&&!savedMemberKeys.has(String(m.entry_id)+'|'+String(m.player_id)));
         if(missingMembers.length)await fail('Anyo entry members sync',await db.insert('anyo_entry_members',missingMembers));
       }
       // Keep competition registrations authoritative while preserving existing status.
@@ -484,17 +541,18 @@
         regRows.push({id:old?.id||null,tournament_id:tid,team_id:first&&teamIds.has(first.teamId)?first.teamId:null,player_id:null,category_id:c.id,anyo_entry_id:e.id,status:old?.status||((member?.status||'active').toUpperCase()==='WITHDRAWN'?'WITHDRAWN':'ACTIVE'),fee_amount:free?0:(old?.fee_amount!=null?Number(old.fee_amount):Number(c.registrationFee)||0),registered_at:old?.registered_at||new Date().toISOString(),updated_at:new Date().toISOString()});
       }
       const anyoEntryIds=new Set(anyoEntries.map(e=>String(e.id)));const anyoMemberKeys=new Set();for(const e of anyoEntries){const members=(state.anyoEntries||[]).find(x=>String(x.id)===String(e.id))?.memberIds||[];for(const pid of members)anyoMemberKeys.add(String(pid)+'|'+String(e.category_id));}
-      for(const old of existingRegs.data||[]){if(old.player_id&&anyoMemberKeys.has(String(old.player_id)+'|'+String(old.category_id))){await fail('Duplicate Anyo registration cleanup',await db.remove('category_registrations',{id:old.id}));}}
-      for(const r of regRows){
-        if(r.id) await fail('Registration update',await db.update('category_registrations',r,{id:r.id}));
-        else { delete r.id; const made=await fail('Registration insert',await db.insert('category_registrations',r)); if(made.data?.[0]?.id)r.id=made.data[0].id; }
-      }
+      const duplicateAnyoRegistrationIds=(existingRegs.data||[]).filter(old=>old.player_id&&anyoMemberKeys.has(String(old.player_id)+'|'+String(old.category_id))).map(old=>old.id);
+      if(duplicateAnyoRegistrationIds.length)await fail('Duplicate Anyo registration cleanup',await db.removeIn('category_registrations','id',duplicateAnyoRegistrationIds,{tournament_id:tid}));
+      const existingRegistrationRows=regRows.filter(r=>r.id).map(r=>({...r}));
+      const newRegistrationRows=regRows.filter(r=>!r.id).map(r=>{const x={...r};delete x.id;return x;});
+      if(existingRegistrationRows.length)await fail('Registration updates',await db.upsertNoReturn('category_registrations',existingRegistrationRows,{onConflict:'id'}));
+      if(newRegistrationRows.length)await fail('Registration inserts',await db.insertNoReturn('category_registrations',newRegistrationRows));
 
       // Do not delete Anyo entries during a general tournament sync. The local
       // state can be temporarily incomplete after importing or reloading a workbook;
       // entries absent from that snapshot are not proof of an intentional deletion.
       // Explicit Anyo entry/category deletion must use its dedicated delete workflow.
-      const courtCount=Math.max(1,Number(state.setup?.courts)||1);const existingCourts=await fail('Courts read',await db.select('courts',{select:'id,tournament_id,name,court_number,active',eq:{tournament_id:tid}}));const oldByNo=new Map((existingCourts.data||[]).map(x=>[Number(x.court_number),x]));const courtRows=[];for(let i=1;i<=courtCount;i++){const old=oldByNo.get(i);courtRows.push({id:old?.id||null,tournament_id:tid,name:old?.name||('COURT '+i),court_number:i,active:true});}for(const row of courtRows){if(row.id)await fail('Court update',await db.upsertNoReturn('courts',[row],{onConflict:'id'}));else{const x={...row};delete x.id;const r=await fail('Court insert',await db.insert('courts',x));row.id=r.data?.[0]?.id;if(!row.id)throw new Error('Court insert: Supabase did not return generated ID.');}}const courtMap=new Map(courtRows.map(x=>[Number(x.court_number),x.id]));
+      const courtCount=Math.max(1,Number(state.setup?.courts)||1);const existingCourts=await fail('Courts read',await db.select('courts',{select:'id,tournament_id,name,court_number,active',eq:{tournament_id:tid}}));const oldByNo=new Map((existingCourts.data||[]).map(x=>[Number(x.court_number),x]));const courtRows=[];for(let i=1;i<=courtCount;i++){const old=oldByNo.get(i);courtRows.push({id:old?.id||null,tournament_id:tid,name:old?.name||('COURT '+i),court_number:i,active:true});}const existingCourtRows=courtRows.filter(x=>x.id);const newCourtRows=courtRows.filter(x=>!x.id).map(x=>{const y={...x};delete y.id;return y;});if(existingCourtRows.length)await fail('Court updates',await db.upsertNoReturn('courts',existingCourtRows,{onConflict:'id'}));if(newCourtRows.length){const made=await fail('Court inserts',await db.insert('courts',newCourtRows));const byNo=new Map((made.data||[]).map(x=>[Number(x.court_number),x.id]));for(const row of courtRows)if(!row.id)row.id=byNo.get(Number(row.court_number));if(courtRows.some(x=>!x.id))throw new Error('Court insert: Supabase did not return all generated IDs.');}const courtMap=new Map(courtRows.map(x=>[Number(x.court_number),x.id]));
       const existingMatchState=await fail('Matches state read',await db.select('matches',{select:'id,status,started_at,completed_at,court_id,match_format,category_id,round,match_number,bracket_position,blue_player_id,red_player_id,blue_score,red_score,winner_player_id,metadata',eq:{tournament_id:tid}}));const existingMatchById=new Map((existingMatchState.data||[]).map(x=>[String(x.id),x]));
       const matchRows0=[];const resultByMatch=[];
       for(const c of state.categories||[])for(const [ri,round] of (c.bracket?.rounds||[]).entries())for(const [mi,m] of (round||[]).entries()){
@@ -513,13 +571,15 @@
       }
       for(const r of state.results||[]){const c=(state.categories||[]).find(x=>x.id===r.categoryId||x.name===r.category);if(!c)continue;const rr=Number(r.round),mm=Number(r.match);const row=matchRows0.find(x=>x.category_id===c.id&&x.round===rr&&x.match_number===mm);if(!row||existingMatchById.has(String(row.id)))continue;const winnerId=playerIds.has(r.winner)?r.winner:(state.players||[]).find(p=>p.name===r.winner)?.id||null;row.blue_score=Number(r.blueScore)||0;row.red_score=Number(r.redScore)||0;row.winner_player_id=winnerId;row.status='COMPLETED';row.completed_at=r.completedAt||r.time||new Date().toISOString();row.metadata={...(row.metadata||{}),roundScores:r.roundScores||null};resultByMatch.push({r,row,winnerId});}
       const matches=await materialize('matches',matchRows0,'Matches sync');
-      // Match topology references are kept in the in-memory bracket; after generated IDs are known, persist the resolved metadata.
-      for(const c of state.categories||[])for(const round of c.bracket?.rounds||[])for(const m of round||[])if(m?.id&&UUID.test(String(m.id))) { const dbm=matches.find(x=>x.id===m.id); if(dbm) await fail('Match metadata update',await db.update('matches',{metadata:{...(dbm.metadata||{}),nextMatchId:UUID.test(String(m.nextMatchId||''))?m.nextMatchId:null,nextSlot:m.nextSlot||null,firstRoundPosition:m.firstRoundPosition??null,history:m.history||[],roundScores:m.roundScores||null,redBye:!!m.redBye,blueBye:!!m.blueBye}},{id:m.id})); }
+      // Resolve match topology in memory, then persist the complete batch in one request.
+      const matchById=new Map(matches.map(x=>[String(x.id),x]));let matchMetadataChanged=false;
+      for(const c of state.categories||[])for(const round of c.bracket?.rounds||[])for(const m of round||[])if(m?.id&&UUID.test(String(m.id))){const dbm=matchById.get(String(m.id));if(dbm){dbm.metadata={...(dbm.metadata||{}),nextMatchId:UUID.test(String(m.nextMatchId||''))?m.nextMatchId:null,nextSlot:m.nextSlot||null,firstRoundPosition:m.firstRoundPosition??null,history:m.history||[],roundScores:m.roundScores||null,redBye:!!m.redBye,blueBye:!!m.blueBye};matchMetadataChanged=true;}}
+      if(matchMetadataChanged&&matches.length)await fail('Match metadata batch update',await db.upsertNoReturn('matches',matches,{onConflict:'id'}));
       const resultRows=[];for(const x of resultByMatch){const row=matches.find(m=>m.category_id===x.row.category_id&&m.round===x.row.round&&m.match_number===x.row.match_number);if(row)resultRows.push({match_id:row.id,blue_score:Number(x.r.blueScore)||0,red_score:Number(x.r.redScore)||0,blue_round_wins:Number(x.r.blueRoundWins)||0,red_round_wins:Number(x.r.redRoundWins)||0,winner_player_id:x.winnerId,blue_fouls:Number(x.r.blueFouls)||0,red_fouls:Number(x.r.redFouls)||0,blue_disarms:Number(x.r.blueDisarms)||0,red_disarms:Number(x.r.redDisarms)||0,submitted_by:null});}
-      for(const row of resultRows){const old=await fail('Match result lookup',await db.select('match_results',{select:'id',eq:{match_id:row.match_id},limit:1}));if(old.data?.length)await fail('Match result update',await db.update('match_results',row,{match_id:row.match_id}));else await fail('Match result insert',await db.insert('match_results',row));}
-      const matchIdSet=new Set(matches.map(m=>m.id));const existingMatches=await fail('Matches cleanup read',await db.select('matches',{select:'id',eq:{tournament_id:tid}}));const staleMatchIds=(existingMatches.data||[]).filter(old=>!matchIdSet.has(old.id)).map(old=>old.id);if(staleMatchIds.length){if(typeof db.removeIn==='function')await fail('Stale match cleanup',await db.removeIn('matches','id',staleMatchIds,{tournament_id:tid}));else for(const staleId of staleMatchIds)await fail('Stale match cleanup',await db.remove('matches',{id:staleId,tournament_id:tid}));}
+      if(resultRows.length){const existingResultRows=typeof db.selectIn==='function'?await fail('Match results read',await db.selectIn('match_results',{select:'id,match_id'},'match_id',resultRows.map(x=>x.match_id))):{data:[]};const resultByMatchId=new Map((existingResultRows.data||[]).map(x=>[String(x.match_id),x]));const resultUpdates=[],resultInserts=[];for(const row of resultRows){const old=resultByMatchId.get(String(row.match_id));if(old?.id)resultUpdates.push({...row,id:old.id});else resultInserts.push(row);}if(resultUpdates.length)await fail('Match results batch update',await db.upsertNoReturn('match_results',resultUpdates,{onConflict:'id'}));if(resultInserts.length)await fail('Match results batch insert',await db.insertNoReturn('match_results',resultInserts));}
+      const matchIdSet=new Set(matches.map(m=>m.id));const existingMatches=await fail('Matches cleanup read',await db.select('matches',{select:'id',eq:{tournament_id:tid}}));const staleMatchIds=(existingMatches.data||[]).filter(old=>known.matches.has(old.id)&&!matchIdSet.has(old.id)).map(old=>old.id);if(staleMatchIds.length){if(typeof db.removeIn==='function')await fail('Stale match cleanup',await db.removeIn('matches','id',staleMatchIds,{tournament_id:tid}));else for(const staleId of staleMatchIds)await fail('Stale match cleanup',await db.remove('matches',{id:staleId,tournament_id:tid}));}
       await cleanupTop('players',playerIds,tid,db,fail);await cleanupTop('categories',catIds,tid,db,fail);await cleanupTop('teams',teamIds,tid,db,fail);
-      const existingJudges=await fail('Anyo judges read',await db.select('anyo_judges',{select:'id,tournament_id,name,judge_number,active',eq:{tournament_id:tid}}));const judgesByNo=new Map((existingJudges.data||[]).map(j=>[Number(j.judge_number),j]));const judgeByNo=new Map();for(let i=1;i<=5;i++){const old=judgesByNo.get(i);if(old){judgeByNo.set(i,old.id);await fail('Anyo judge update',await db.update('anyo_judges',{name:old.name||('JUDGE '+i),active:true},{id:old.id}));}else{const r=await fail('Anyo judge insert',await db.insert('anyo_judges',{tournament_id:tid,name:'JUDGE '+i,judge_number:i,active:true}));const id=r.data?.[0]?.id;if(!id)throw new Error('Anyo judge insert: Supabase did not return generated ID.');judgeByNo.set(i,id);}}
+      const existingJudges=await fail('Anyo judges read',await db.select('anyo_judges',{select:'id,tournament_id,name,judge_number,active',eq:{tournament_id:tid}}));const judgesByNo=new Map((existingJudges.data||[]).map(j=>[Number(j.judge_number),j]));const judgeByNo=new Map();const judgeRows=[],newJudgeRows=[];for(let i=1;i<=5;i++){const old=judgesByNo.get(i);if(old){judgeByNo.set(i,old.id);judgeRows.push({id:old.id,tournament_id:tid,name:old.name||('JUDGE '+i),judge_number:i,active:true});}else newJudgeRows.push({tournament_id:tid,name:'JUDGE '+i,judge_number:i,active:true});}if(judgeRows.length)await fail('Anyo judge batch update',await db.upsertNoReturn('anyo_judges',judgeRows,{onConflict:'id'}));if(newJudgeRows.length){const made=await fail('Anyo judge batch insert',await db.insert('anyo_judges',newJudgeRows));for(const j of made.data||[])judgeByNo.set(Number(j.judge_number),j.id);if(judgeByNo.size!==5)throw new Error('Anyo judge insert: Supabase did not return all generated IDs.');}else for(const [n,j] of judgesByNo)if(n>=1&&n<=5)judgeByNo.set(n,j.id);
       const perfRows0=[],scoreRows0=[],deductRows0=[];const anyoCats=new Set(cats.filter(c=>c.event_type==='Anyo').map(c=>c.id));const entryIds=new Set(anyoEntries.map(e=>String(e.id)));for(const r of (state.anyoResults||[])){if(!anyoCats.has(r.categoryId)||!r.competitorId)continue;const entryId=toCloudEntryId(r.entryId||r.competitorId);if(!entryIds.has(String(entryId)))continue;const perfId=r.id;perfRows0.push({id:perfId,tournament_id:tid,category_id:r.categoryId,entry_id:entryId,attempt_number:Math.max(1,Number(r.attemptNumber)||1),player_id:null,team_id:null,performer_index:Number(r.performerIndex)||0,judge_count:Math.min(5,Math.max(3,Number(r.judgeCount)||5)),raw_total:Number(r.rawTotal)||0,kept_total:Number(r.keptTotal)||0,average:Number(r.average)||0,judge_average:Number(r.judgeAverage??r.average)||0,final_score:Number(r.finalScore??r.average)||0,total_deduction:Number(r.totalDeduction)||0,deduction_rates:r.deductionRates||{},dropped_scores:r.dropped||[],elapsed_ms:Number(r.elapsedMs)||0,elapsed_time:r.elapsedTime||null,finished:r.finished!==false,started_at:null,finished_at:r.finishedAt||r.time||new Date().toISOString(),metadata:{categoryName:r.categoryName||'',competitorType:'entry',entryId:entryId}});(r.scores||[]).forEach((score,i)=>{if(score!=null&&judgeByNo.has(i+1))scoreRows0.push({id:null,performance_id:perfId,judge_id:judgeByNo.get(i+1),score:Number(score)});});Object.entries(r.deductions||{}).forEach(([k,q])=>{const qty=Number(q)||0;if(qty>0)deductRows0.push({id:null,performance_id:perfId,violation_type:k==='tv'?'TIME':k==='dv'?'DISARM':k==='lv'?'OUT_OF_MAT':'OTHER',quantity:qty,deduction_amount:(Number(r.deductionRates?.[k])||0)*qty,recorded_by:null});});}
       const existingPerf=await fail('Anyo performance cleanup read',await db.select('anyo_performances',{select:'id',eq:{tournament_id:tid}}));
       let perfs;
@@ -534,35 +594,52 @@
       const perfMap=new Map();for(let i=0;i<perfs.length;i++){const old=perfRows0[i]?.id;if(old&&!UUID.test(String(old)))perfMap.set(old,perfs[i].id);}
       for(const row of scoreRows0)if(perfMap.has(row.performance_id))row.performance_id=perfMap.get(row.performance_id);for(const row of deductRows0)if(perfMap.has(row.performance_id))row.performance_id=perfMap.get(row.performance_id);
       if(!preserveCloudAnyoEntries && !preserveCloudPerformanceHistory){
-        for(const perf of perfs) {await fail('Anyo score cleanup',await db.remove('anyo_performance_scores',{performance_id:perf.id}));await fail('Anyo deduction cleanup',await db.remove('anyo_performance_deductions',{performance_id:perf.id}));}
-        for(const row of scoreRows0){delete row.id;await fail('Anyo score insert',await db.insert('anyo_performance_scores',row));}for(const row of deductRows0){delete row.id;await fail('Anyo deduction insert',await db.insert('anyo_performance_deductions',row));}
+        const performanceIds=perfs.map(perf=>perf.id).filter(Boolean);
+        if(performanceIds.length){await fail('Anyo score cleanup',await db.removeIn('anyo_performance_scores','performance_id',performanceIds));await fail('Anyo deduction cleanup',await db.removeIn('anyo_performance_deductions','performance_id',performanceIds));}
+        if(scoreRows0.length){const rows=scoreRows0.map(row=>{const x={...row};delete x.id;return x});await fail('Anyo scores batch insert',await db.insertNoReturn('anyo_performance_scores',rows));}
+        if(deductRows0.length){const rows=deductRows0.map(row=>{const x={...row};delete x.id;return x});await fail('Anyo deductions batch insert',await db.insertNoReturn('anyo_performance_deductions',rows));}
       }
-      const medals=(state.medals||[]).filter(m=>m.categoryId&&m.medal).map(m=>{const isAnyo=String(m.source||'')==='anyo';const isTeam=!!m.teamId&&!m.playerId;return{tournament_id:tid,category_id:m.categoryId,entry_id:isAnyo?(m.entryId?toCloudEntryId(m.entryId):null):null,player_id:isAnyo?null:(isTeam?null:(m.playerId||null)),team_id:isAnyo?null:(isTeam?m.teamId:null),medal:m.medal,source:m.source||'combat',score:Number.isFinite(Number(m.score))?Number(m.score):null,awarded_at:m.awardedAt||new Date().toISOString()}});await fail('Medals cleanup',await db.remove('tournament_medals',{tournament_id:tid}));for(const m of medals)await fail('Medal insert',await db.insert('tournament_medals',m));
-      const wi=[];Object.entries(state.weighIns||{}).forEach(([key,w])=>{if(!w?.categoryId||!w?.playerId||!playerIds.has(String(w.playerId))||!catIds.has(String(w.categoryId)))return;wi.push({id:UUID.test(String(w.id||''))?w.id:null,tournament_id:tid,category_id:w.categoryId,player_id:w.playerId,weight:Number.isFinite(Number(w.weight))?Number(w.weight):null,verified:!!w.verified,verified_at:w.verifiedAt||null,updated_at:w.updatedAt||new Date().toISOString()})});for(const row of wi){if(row.id){await fail('Weigh-in update',await db.update('weigh_ins',row,{id:row.id}));}else{const existing=await fail('Weigh-in lookup',await db.select('weigh_ins',{select:'id',eq:{tournament_id:tid,category_id:row.category_id,player_id:row.player_id},limit:1}));if(existing.data?.[0]){row.id=existing.data[0].id;await fail('Weigh-in update',await db.update('weigh_ins',row,{id:row.id}));}else{delete row.id;const made=await fail('Weigh-in insert',await db.insert('weigh_ins',row));const id=made.data?.[0]?.id;if(id)replaceIds(state,Object.values(state.weighIns||{}).find(x=>x&&x.categoryId===row.category_id&&String(x.playerId||'')===String(row.player_id))?.id,id);}}}
-      const auditRows=(state.audit||[]).map(a=>({id:a.id,tournament_id:tid,user_id:null,role:role()||'admin',action:String(a.action||'TOURNAMENT EVENT'),entity_type:a.entityType||null,entity_id:UUID.test(String(a.entityId||''))?a.entityId:null,old_value:a.oldValue??null,new_value:a.newValue??(a.detail!=null?{detail:String(a.detail)}:null),created_at:a.time||new Date().toISOString()}));for(const a of auditRows){if(UUID.test(String(a.id||''))){const existing=await fail('Audit lookup',await db.select('audit_logs',{select:'id',eq:{id:a.id},limit:1}));if(!existing.data?.length){const x={...a};delete x.id;const r=await fail('Audit insert',await db.insert('audit_logs',x));const made=r.data?.[0]?.id;if(made)replaceIds(state,a.id,made);}}else{const x={...a};delete x.id;const r=await fail('Audit insert',await db.insert('audit_logs',x));const made=r.data?.[0]?.id;if(made)replaceIds(state,a.id,made);}}
+      const medals=(state.medals||[]).filter(m=>m.categoryId&&m.medal).map(m=>{const isAnyo=String(m.source||'')==='anyo';const isTeam=!!m.teamId&&!m.playerId;return{tournament_id:tid,category_id:m.categoryId,entry_id:isAnyo?(m.entryId?toCloudEntryId(m.entryId):null):null,player_id:isAnyo?null:(isTeam?null:(m.playerId||null)),team_id:isAnyo?null:(isTeam?m.teamId:null),medal:m.medal,source:m.source||'combat',score:Number.isFinite(Number(m.score))?Number(m.score):null,awarded_at:m.awardedAt||new Date().toISOString()}});await fail('Medals cleanup',await db.remove('tournament_medals',{tournament_id:tid}));if(medals.length)await fail('Medals batch insert',await db.insertNoReturn('tournament_medals',medals));
+      const wi=[];Object.entries(state.weighIns||{}).forEach(([key,w])=>{if(!w?.categoryId||!w?.playerId||!playerIds.has(String(w.playerId))||!catIds.has(String(w.categoryId)))return;wi.push({id:UUID.test(String(w.id||''))?w.id:null,tournament_id:tid,category_id:w.categoryId,player_id:w.playerId,weight:Number.isFinite(Number(w.weight))?Number(w.weight):null,verified:!!w.verified,verified_at:w.verifiedAt||null,updated_at:w.updatedAt||new Date().toISOString()})});
+      const existingWeighins=await fail('Weigh-in read',await db.select('weigh_ins',{select:'id,category_id,player_id',eq:{tournament_id:tid}}));const weighinByKey=new Map((existingWeighins.data||[]).map(x=>[String(x.category_id)+'|'+String(x.player_id),x]));const wiUpdates=[],wiInserts=[];for(const row of wi){const old=row.id?{id:row.id}:weighinByKey.get(String(row.category_id)+'|'+String(row.player_id));if(old?.id){row.id=old.id;wiUpdates.push(row);}else{const fresh={...row};delete fresh.id;wiInserts.push(fresh);}}if(wiUpdates.length)await fail('Weigh-in batch update',await db.upsertNoReturn('weigh_ins',wiUpdates,{onConflict:'id'}));if(wiInserts.length){const made=await fail('Weigh-in batch insert',await db.insert('weigh_ins',wiInserts));const madeByKey=new Map((made.data||[]).map(x=>[String(x.category_id)+'|'+String(x.player_id),x.id]));for(const row of wiInserts){const id=madeByKey.get(String(row.category_id)+'|'+String(row.player_id));if(id){const local=Object.values(state.weighIns||{}).find(x=>x&&String(x.categoryId)===String(row.category_id)&&String(x.playerId||'')===String(row.player_id));if(local)local.id=id;}}}
+      const auditRows=(state.audit||[]).map(a=>({id:a.id,tournament_id:tid,user_id:null,role:role()||'admin',action:String(a.action||'TOURNAMENT EVENT'),entity_type:a.entityType||null,entity_id:UUID.test(String(a.entityId||''))?a.entityId:null,old_value:a.oldValue??null,new_value:a.newValue??(a.detail!=null?{detail:String(a.detail)}:null),created_at:a.time||new Date().toISOString()}));const newAudit=auditRows.map(a=>UUID.test(String(a.id||''))?a:{...a,id:newUuid()});
+      const auditMap=new Map(auditRows.map((a,i)=>[String(a.id),newAudit[i].id]).filter(([x,y])=>x!==y&&x!=='undefined'));
+      if(newAudit.length)await fail('Audit insert',await db.upsertNoReturn('audit_logs',newAudit,{onConflict:'id',ignoreDuplicates:true}));
+      if(auditMap.size){remapIds(state,auditMap);const live=window.__RADIUM_GET_DATA?.();if(live&&live!==state)remapIds(live,auditMap);remapped=true;}
     },
     async ensureMembership(tid){const s=await window.RADIUM_DB.session();const uidUser=s.data?.session?.user?.id;if(!uidUser)throw new Error('Supabase session is missing after login.');if(role()==='admin'){const r=await window.RADIUM_DB.upsertNoReturn('tournament_users',{tournament_id:tid,user_id:uidUser,role:'admin'},{onConflict:'tournament_id,user_id'});if(r.error)throw r.error;return true}if(['tournament_manager','accountant','table_official'].includes(role())){const a=await window.RADIUM_DB.rpc('radium_get_my_assigned_tournament',{});if(a.error)throw a.error;const row=Array.isArray(a.data)?a.data[0]:a.data;if(!row?.id)throw new Error('No tournament is assigned to this account. Ask the Admin to assign one.');if(String(row.id)!==String(tid))throw new Error('This staff account can only use its assigned tournament.');return true}throw new Error('Authorized RADIUM staff account required.')},
     async ensureParent(tid,p){const setup=p.setup||{};const existing=await window.RADIUM_DB.select('tournaments',{select:'id,official_pin_hash',eq:{id:tid},limit:1});if(existing.error)throw existing.error;const oldHash=existing.data?.[0]?.official_pin_hash||null;const pinHash=String(setup.pin||'')?await hashPin(setup.pin):(setup.pinHash||oldHash||null);const billingMode=String(setup.billingMode||'PAID').toUpperCase()==='FREE'?'FREE':'PAID';const incoming={version:15,setup:{...setup,billingMode,currency:'PHP',pin:undefined,pinHash:undefined},activeCategory:p.activeCategory||null,locked:!!p.locked,_cloud:{version:3,officialPinHash:pinHash,billingMode,currency:'PHP'}};delete incoming.setup.pin;delete incoming.setup.pinHash;if(!existing.data?.length){if(role()!=='admin')throw new Error('Only Admin can create the initial tournament record.');const row={id:tid,name:setup.name||'Untitled Tournament',venue:setup.venue||null,event_date:setup.date||null,organizer:setup.organizer||null,status:'draft',official_pin_hash:pinHash,billing_mode:billingMode,currency:'PHP',settings:incoming};const r=await window.RADIUM_DB.insertNoReturn('tournaments',row);if(r.error)throw r.error;return}const r=await window.RADIUM_DB.rpc('radium_save_tournament',{tid,incoming});if(r.error)throw r.error;},
     async push(overridePayload=null){
-      if(categoryDeleteInProgress||syncing||startingPush){syncAgain=true;return false;}
+      if(categoryDeleteInProgress||syncing||startingPush){
+        if(this.currentSignature()!==activePushSignature)syncAgain=true;
+        return false;
+      }
       startingPush=true;
-      const startedVersion=changeVersion;
+      syncAgain=false;
       if(!(await this.init())){startingPush=false;return false;}
       if(!window.RADIUM_AUTH?.user){this.state.lastError=new Error('No authenticated RADIUM user.');startingPush=false;return false}
       if(!['admin','tournament_manager'].includes(role())){this.state.lastError=new Error('Admin or Tournament Manager account required.');startingPush=false;return false}
       const id=this.getId();
       if(!id){this.state.lastError=new Error('No active tournament selected.');startingPush=false;return false}
       const p=overridePayload||this.payload();
+      const pushSignature=this.signatureOf(p);
+      if(!overridePayload&&lastSavedSignature&&pushSignature===lastSavedSignature){
+        startingPush=false;this.state.dirty=false;this.state.pendingCount=0;this.state.lastError=null;this.markSaved();
+        this.setStatus('ONLINE • SYNCED',true);
+        return true;
+      }
+      activePushSignature=pushSignature;
       this.state.dirty=true;
       if(!browserOnline()){
         this.state.pendingCount=0;this.state.lastError=new Error(emergencyMessage());
         this.setStatus('OFFLINE • NOT SAVED',false,emergencyMessage());
+        if(this.state.loaded)this.markUnsaved(id);
         startingPush=false;return false;
       }
       startingPush=false;syncing=true;this.state.syncing=true;this.setStatus('SYNCING TO SUPABASE...',true);
       try{
-        if(!this.state.loaded){const loaded=await this.pull();if(!loaded)throw new Error('Cloud state is not loaded yet. Refusing to overwrite Supabase with an uninitialized local state.');}
-        await this.ensureParent(id,p);await this.ensureMembership(id);await this.syncNormalized(id,p);
+        if(!this.state.loaded)throw new Error('Tournament data did not load completely. Reload the tournament before saving.');
+        await this.ensureParent(id,p);await this.ensureMembership(id);remapped=false;await this.syncNormalized(id,p);
         const verify=await window.RADIUM_DB.select('tournaments',{select:'id,name,venue,event_date,organizer,settings,updated_at',eq:{id},limit:1});
         if(verify.error)throw verify.error;
         const saved=verify.data?.[0];
@@ -572,33 +649,38 @@
         if(expected && actual!==expected){
           throw new Error(`Supabase save verification failed: expected tournament name "${expected}" but Supabase returned "${actual||'empty'}".`);
         }
-        this.state.lastSync=saved.updated_at||new Date().toISOString();this.state.tournamentId=id;this.state.lastError=null;this.state.dirty=changeVersion>startedVersion;
-        await emergencyClear(id);this.state.pendingCount=0;this.setStatus('ONLINE • SYNCED',true);return true;
+        this.state.lastSync=saved.updated_at||new Date().toISOString();this.state.tournamentId=id;this.state.lastError=null;lastSavedSignature=remapped?this.signatureOf(p):pushSignature;this.state.dirty=false;
+        await emergencyClear(id);this.state.pendingCount=0;this.markSaved();this.setStatus('ONLINE • SYNCED',true);return true;
       }catch(e){
         this.state.lastError=e;this.state.pendingCount=0;
-        this.setStatus('SUPABASE SAVE FAILED',false,'Supabase sync failed. No local tournament copy was written. Please retry when connected.');
+        this.setStatus('SUPABASE SAVE FAILED',false,'The change is not saved yet. RADIUM will keep retrying. Keep this page open.');
+        if(this.state.loaded)this.markUnsaved(id);
         console.error('RADIUM cloud push failed:',e);
         return false;
-      }finally{syncing=false;this.state.syncing=false;const shouldRetry=syncAgain||changeVersion>startedVersion;if(shouldRetry){syncAgain=false;clearTimeout(timer);timer=setTimeout(()=>{if(!categoryDeleteInProgress)this.push();else syncAgain=true},150);}}
+      }finally{syncing=false;this.state.syncing=false;activePushSignature=null;const changedSincePush=!!lastSavedSignature&&this.currentSignature()!==lastSavedSignature;const shouldRetry=!this.state.unsaved&&(syncAgain||changedSincePush);if(shouldRetry){syncAgain=false;clearTimeout(timer);timer=setTimeout(()=>{if(!categoryDeleteInProgress)this.push();else syncAgain=true},500);}else{syncAgain=false;this.state.dirty=false;}}
     },
+    /* Work that has not reached the server is retried: 2, 5, 10, 20, then every 30 seconds. */
+    markUnsaved(id){this.state.unsaved=true;this.state.unsavedFor=id;clearTimeout(retryTimer);const wait=[2,5,10,20,30][Math.min(attempts++,4)];retryTimer=setTimeout(()=>{if(this.state.unsaved&&this.getId()===this.state.unsavedFor&&!syncing&&!startingPush&&!categoryDeleteInProgress){this.state.loaded=true;this.push()}else if(this.state.unsaved)this.markUnsaved(this.state.unsavedFor)},wait*1000)},
+    markSaved(){attempts=0;clearTimeout(retryTimer);this.state.unsaved=false;this.state.unsavedFor=null},
+    /* run a delete without a background save happening in the middle of it */
+    async exclusively(fn){categoryDeleteInProgress=true;clearTimeout(timer);timer=null;try{while(syncing||startingPush)await new Promise(r=>setTimeout(r,50));return await fn()}finally{categoryDeleteInProgress=false;this.scheduleSync()}},
+    forgetLoadedRows(){forgetKnown()},
+    dropDeleted,
     async flushEmergency(){return false},
     async pendingEmergency(){this.state.pendingCount=0;return null},
-    async pull(){if(!(await this.init()))return false;const id=this.getId();if(!id)return false;try{const db=window.RADIUM_DB;const t=await db.select('tournaments',{select:'id,name,venue,event_date,organizer,status,official_pin_hash,settings,updated_at',eq:{id},limit:1});if(t.error)throw t.error;const row=t.data?.[0];if(!row)throw new Error('Tournament not found in Supabase.');// Load the tournament core first. A problem in an optional operational table
+    async pull(){if(!(await this.init()))return false;const id=this.getId();if(!id)return false;if(this.state.unsaved&&this.state.unsavedFor===id){this.state.loaded=true;if(!(await this.push()))return false;}try{const db=window.RADIUM_DB;const t=await db.select('tournaments',{select:'id,name,venue,event_date,organizer,status,official_pin_hash,settings,is_locked,updated_at',eq:{id},limit:1});if(t.error)throw t.error;const row=t.data?.[0];if(!row)throw new Error('Tournament not found in Supabase.');// Load the tournament core first. A problem in an optional operational table
       // must never make the entire tournament (especially Categories/Anyo) disappear.
       // Load core collections independently. Categories are authoritative and must
       // never disappear because an auxiliary registration/eligibility table has an
       // RLS or legacy-schema problem.
       const safeCore=async(name,promise)=>{try{const r=await promise;return r.error?{data:[],error:null,_coreError:r.error}:r}catch(e){return {data:[],error:null,_coreError:e}}};
-      const [teams,players,playerAnyoEvents,cats,cps,registrations]=await Promise.all([
+      const [teams,players,playerAnyoEvents,cats,registrations]=await Promise.all([
         safeCore('teams',db.select('teams',{select:'*',eq:{tournament_id:id}})),
         safeCore('players',db.select('players',{select:'*',eq:{tournament_id:id}})),
         safeCore('playerAnyoEvents',db.select('player_anyo_events',{select:'*',eq:{tournament_id:id}})),
         safeCore('categories',db.select('categories',{select:'*',eq:{tournament_id:id}})),
-        safeCore('category_players',db.select('category_players',{select:'*'})),
         safeCore('registrations',db.select('category_registrations',{select:'id,team_id,player_id,category_id,anyo_entry_id,status,fee_amount,registered_at,updated_at',eq:{tournament_id:id}}))
       ]);
-      const coreErrors=Object.entries({teams,players,playerAnyoEvents,cats,cps,registrations}).filter(([,r])=>r._coreError);
-      if(coreErrors.length)console.warn('RADIUM core cloud collections with read issues; available data will still render:',coreErrors.map(([n,r])=>n+': '+this.errorText(r._coreError)).join(' | '));
       // A second, minimal categories read protects the ANYO page from a malformed
       // combined request or legacy category relation.
       if(!Array.isArray(cats.data)||!cats.data.length){
@@ -606,26 +688,37 @@
         if(Array.isArray(directCats.data)&&directCats.data.length) cats.data=directCats.data;
       }
 
+      const cps=await safeCore('category_players',db.selectIn('category_players',{select:'*'},'category_id',(cats.data||[]).map(c=>c.id)));
+      const coreErrors=Object.entries({teams,players,playerAnyoEvents,cats,cps,registrations}).filter(([,r])=>r._coreError);
+      // Accounts that can save must never work from a partial copy of the tournament.
+      const canSave=['admin','tournament_manager'].includes(role());
+      const stopIfPartial=list=>{if(canSave&&list.length)throw new Error('Could not read '+list.join(', ')+'. Nothing was changed. Check the connection and reload.');};
+      if(coreErrors.length)console.warn('RADIUM core cloud collections with read issues; available data will still render:',coreErrors.map(([n,r])=>n+': '+this.errorText(r._coreError)).join(' | '));
+      stopIfPartial(coreErrors.map(([n])=>n));
       // Secondary tables are optional for rendering the core UI. Keep their data
       // when available, but degrade gracefully when an empty/legacy table or an
       // operational RLS policy prevents reading it.
       const safe=async(name,promise)=>{try{const r=await promise;return r.error?{data:[],error:null,_optionalError:r.error}:r}catch(e){return {data:[],error:null,_optionalError:e}}};
-      const [courts,matches,results,judges,anyoEntries,anyoEntryMembers,perfs,perfScores,perfDeductions,medals,weighins,audit]=await Promise.all([
+      const [courts,matches,judges,anyoEntries,anyoEntryMembers,perfs,medals,weighins,audit]=await Promise.all([
         safe('courts',db.select('courts',{select:'*',eq:{tournament_id:id}})),
         safe('matches',db.select('matches',{select:'*',eq:{tournament_id:id}})),
-        safe('results',db.select('match_results',{select:'*'})),
         safe('judges',db.select('anyo_judges',{select:'*',eq:{tournament_id:id}})),
         safe('anyoEntries',db.select('anyo_entries',{select:'*',eq:{tournament_id:id}})),
         safe('anyoEntryMembers',db.select('anyo_entry_members',{select:'*',eq:{tournament_id:id}})),
         safe('perfs',db.select('anyo_performances',{select:'*',eq:{tournament_id:id}})),
-        safe('perfScores',db.select('anyo_performance_scores',{select:'*'})),
-        safe('perfDeductions',db.select('anyo_performance_deductions',{select:'*'})),
         safe('medals',db.select('tournament_medals',{select:'*',eq:{tournament_id:id}})),
         safe('weighins',db.select('weigh_ins',{select:'*',eq:{tournament_id:id}})),
         safe('audit',db.select('audit_logs',{select:'*',eq:{tournament_id:id},order:{column:'created_at',ascending:false}}))
       ]);
+      const matchIds=(matches.data||[]).map(m=>m.id),perfIds=(perfs.data||[]).map(x=>x.id);
+      const [results,perfScores,perfDeductions]=await Promise.all([
+        safe('results',db.selectIn('match_results',{select:'*'},'match_id',matchIds)),
+        safe('perfScores',db.selectIn('anyo_performance_scores',{select:'*'},'performance_id',perfIds)),
+        safe('perfDeductions',db.selectIn('anyo_performance_deductions',{select:'*'},'performance_id',perfIds))
+      ]);
       const optionalErrors=Object.entries({courts,matches,results,judges,anyoEntries,anyoEntryMembers,perfs,perfScores,perfDeductions,medals,weighins,audit}).filter(([,r])=>r._optionalError);
       if(optionalErrors.length)console.warn('RADIUM optional cloud tables unavailable; core tournament still loaded:',optionalErrors.map(([n,r])=>n+': '+this.errorText(r._optionalError)).join(' | '));
+      stopIfPartial(optionalErrors.map(([n])=>n).filter(n=>n!=='audit'));
       const setup={...(row.settings?.setup||{}),name:row.name||row.settings?.setup?.name||'',date:row.event_date||row.settings?.setup?.date||new Date().toISOString().slice(0,10),venue:row.venue||row.settings?.setup?.venue||'',organizer:row.organizer||row.settings?.setup?.organizer||'',billingMode:(row.billing_mode||row.settings?.setup?.billingMode||'PAID')==='FREE'?'FREE':'PAID',currency:row.currency||'PHP',combativeRounds:Number(row.settings?.setup?.combativeRounds)===1?1:3,pin:'',pinHash:row.official_pin_hash||'',scoreboardLogos:['','','','']};
       const teamRows=teams.data||[],playerRows=players.data||[],catRows=cats.data||[],cpRows=cps.data||[];const categoryPlayers=new Map();cpRows.filter(x=>catRows.some(c=>c.id===x.category_id)&&playerRows.some(p=>p.id===x.player_id)).forEach(x=>{if(!categoryPlayers.has(x.category_id))categoryPlayers.set(x.category_id,new Map());categoryPlayers.get(x.category_id).set(x.player_id,{seed:x.seed,drawNumber:x.draw_number,drawType:x.draw_type,drawnAt:x.drawn_at});});
       const localPlayers=playerRows.map(p=>({id:p.id,number:p.player_number||p.id.slice(0,6).toUpperCase(),seed:p.seed||null,categorySeeds:{},name:[p.first_name,p.middle_name,p.last_name].filter(Boolean).join(' '),nick:p.nickname||'',sex:p.gender||'Male',birth:p.birthdate||'',age:Number(p.age)||0,weight:Number(p.weight)||0,school:p.school||'',teamId:p.team_id||'',coach:p.coach||'',photo:p.photo_url||'',events:p.events||{}}));
@@ -673,7 +766,7 @@
       const localResults=resultRows.map(r=>{const m=matchRows.find(x=>x.id===r.match_id),c=categoryLocal.find(x=>x.id===m?.category_id),bp=localPlayers.find(p=>p.id===m?.blue_player_id),rp=localPlayers.find(p=>p.id===m?.red_player_id),wp=localPlayers.find(p=>p.id===r.winner_player_id);return{id:r.id,time:r.created_at,completedAt:r.created_at,court:m?.court_id?((courts.data||[]).find(x=>x.id===m.court_id)?.court_number||1):1,categoryId:c?.id||m?.category_id,category:c?.name||'',round:m?.round||1,match:m?.match_number||1,blue:bp?.name||m?.blue_player_id||'',red:rp?.name||m?.red_player_id||'',blueScore:Number(r.blue_score)||0,redScore:Number(r.red_score)||0,winner:r.winner_player_id||'',winnerSide:r.winner_player_id===m?.blue_player_id?'BLUE':'RED',blueFouls:r.blue_fouls||0,redFouls:r.red_fouls||0,blueDisarms:r.blue_disarms||0,redDisarms:r.red_disarms||0,roundScores:m?.metadata?.roundScores||[],official:'Scoreboard',finished:true};});
       const judgeById=new Map((judges.data||[]).map(j=>[j.id,j]));const scoreByPerf=new Map();(perfScores.data||[]).forEach(s=>{if(!scoreByPerf.has(s.performance_id))scoreByPerf.set(s.performance_id,[]);scoreByPerf.get(s.performance_id).push(s)});const dedByPerf=new Map();(perfDeductions.data||[]).forEach(d=>{if(!dedByPerf.has(d.performance_id))dedByPerf.set(d.performance_id,[]);dedByPerf.get(d.performance_id).push(d)});const localAnyo=(perfs.data||[]).map(p=>{const ss=(scoreByPerf.get(p.id)||[]).sort((a,b)=>Number(judgeById.get(a.judge_id)?.judge_number||0)-Number(judgeById.get(b.judge_id)?.judge_number||0)).map(s=>Number(s.score));const ds=dedByPerf.get(p.id)||[];const deductions={tv:0,dv:0,lv:0,fp:0};ds.forEach(d=>{const k=d.violation_type==='TIME'?'tv':d.violation_type==='DISARM'?'dv':d.violation_type==='OUT_OF_MAT'?'lv':'fp';deductions[k]=(deductions[k]||0)+Number(d.quantity||0)});return{id:p.id,time:p.created_at,finishedAt:p.finished_at,finished:p.finished,attemptNumber:Math.max(1,Number(p.attempt_number)||1),categoryId:p.category_id,categoryName:categoryLocal.find(c=>c.id===p.category_id)?.name||'',competitorType:'entry',competitorId:p.entry_id||p.id,entryId:p.entry_id||p.id,judgeCount:p.judge_count,rawTotal:Number(p.raw_total)||0,dropped:p.dropped_scores||[],keptTotal:Number(p.kept_total)||0,average:Number(p.average)||0,judgeAverage:Number(p.judge_average)||0,finalScore:Number(p.final_score)||0,deductions,deductionRates:p.deduction_rates||{},totalDeduction:Number(p.total_deduction)||0,scores:ss,elapsedMs:Number(p.elapsed_ms)||0,elapsedTime:p.elapsed_time||'',performerIndex:Number(p.performer_index)||0};});
       const localMedals=(medals.data||[]).map(m=>({id:m.id,categoryId:m.category_id,entryId:m.entry_id||'',playerId:m.player_id||'',teamId:m.team_id||'',medal:m.medal,source:m.source,score:Number(m.score)||0,awardedAt:m.awarded_at}));const localWi={};(weighins.data||[]).forEach(w=>{localWi[String(w.category_id)+'|'+String(w.player_id)]={id:w.id,categoryId:w.category_id,weight:Number(w.weight)||0,verified:!!w.verified,verifiedAt:w.verified_at,updatedAt:w.updated_at}});const localAudit=(audit.data||[]).map(a=>({id:a.id,time:a.created_at,action:a.action,detail:a.new_value?.detail||'',entityType:a.entity_type,entityId:a.entity_id,oldValue:a.old_value,newValue:a.new_value}));const membersByEntry=new Map();(anyoEntryMembers.data||[]).forEach(m=>{if(!membersByEntry.has(m.entry_id))membersByEntry.set(m.entry_id,[]);membersByEntry.get(m.entry_id).push(m)});const localEntries=(anyoEntries.data||[]).map(e=>({id:e.id,number:e.entry_number||'',type:e.entry_type,categoryId:e.category_id,style:e.style,weapon:e.weapon,groupReference:e.group_reference||'',status:e.status,drawOrder:Number.isFinite(Number(e.draw_order))?Number(e.draw_order):null,drawType:e.draw_type||null,drawnAt:e.drawn_at||null,memberIds:(membersByEntry.get(e.id)||[]).sort((a,b)=>a.member_position-b.member_position).map(m=>m.player_id)}));
-      const localRegistrations=(registrations.data||[]).map(r=>({id:r.id,teamId:r.team_id||'',playerId:r.player_id||'',categoryId:r.category_id||'',anyoEntryId:r.anyo_entry_id||null,status:String(r.status||'ACTIVE').toUpperCase(),feeAmount:Number(r.fee_amount)||0,registeredAt:r.registered_at||null,updatedAt:r.updated_at||null}));const incoming={version:16,tournamentId:id,storageNamespace:null,setup,teams:localTeams,players:localPlayers,categories:categoryLocal,registrations:localRegistrations,results:localResults,medals:localMedals,audit:localAudit,activeCategory:row.settings?.activeCategory||null,locked:!!row.settings?.locked,anyoResults:localAnyo,weighIns:localWi,anyoEntries:localEntries};this.setId(id);
+      const localRegistrations=(registrations.data||[]).map(r=>({id:r.id,teamId:r.team_id||'',playerId:r.player_id||'',categoryId:r.category_id||'',anyoEntryId:r.anyo_entry_id||null,status:String(r.status||'ACTIVE').toUpperCase(),feeAmount:Number(r.fee_amount)||0,registeredAt:r.registered_at||null,updatedAt:r.updated_at||null}));const incoming={version:16,tournamentId:id,storageNamespace:null,setup,teams:localTeams,players:localPlayers,categories:categoryLocal,registrations:localRegistrations,results:localResults,medals:localMedals,audit:localAudit,activeCategory:row.settings?.activeCategory||null,locked:!!row.is_locked,anyoResults:localAnyo,weighIns:localWi,anyoEntries:localEntries};this.setId(id);
 
 if(!(await waitForStateBridge())){
   throw new Error(
@@ -684,9 +777,9 @@ if(!(await waitForStateBridge())){
 window.__RADIUM_SET_DATA(
   incoming,
   {fromCloud:true}
-);this.state.lastSync=row.updated_at||new Date().toISOString();this.state.tournamentId=id;this.state.assignedStatus=String(row.status||'').toLowerCase();this.state.loaded=true;document.body.classList.toggle('locked',String(row.status||'').toLowerCase()==='active' || !!incoming.locked);this.state.lastError=null;this.setStatus('TOURNAMENT DATA LOADED',true);try{window.renderAll?.();}catch(renderErr){console.error('RADIUM render after cloud load failed; cloud data remains loaded:',renderErr);}return true;
-    }catch(e){this.state.lastError=e;this.setStatus('LOAD ERROR',false,'The tournament data could not be loaded: '+this.errorText(e));console.error('RADIUM cloud pull failed:',e);return false}},
-    scheduleSync(){if(!window.RADIUM_AUTH?.user||!this.getId())return;changeVersion++;this.state.dirty=true;if(syncing||startingPush||categoryDeleteInProgress){syncAgain=true;return;}clearTimeout(timer);timer=setTimeout(()=>{if(syncing||startingPush||categoryDeleteInProgress){syncAgain=true;return;}this.push();},350)},
+);forgetKnown();for(const [table,rows] of [['teams',teamRows],['players',playerRows],['categories',catRows],['matches',matchRows],['anyo_entries',anyoEntries.data||[]]])rows.forEach(x=>known[table].add(x.id));lastSavedSignature=this.currentSignature();this.state.lastSync=row.updated_at||new Date().toISOString();this.state.tournamentId=id;this.state.assignedStatus=String(row.status||'').toLowerCase();this.state.tournamentLocked=!!row.is_locked;this.state.loaded=true;document.body.classList.toggle('locked',String(row.status||'').toLowerCase()==='active' || !!incoming.locked);this.state.lastError=null;this.setStatus('TOURNAMENT DATA LOADED',true);try{window.renderAll?.();}catch(renderErr){console.error('RADIUM render after cloud load failed; cloud data remains loaded:',renderErr);}return true;
+    }catch(e){this.state.loaded=false;this.state.lastError=e;this.setStatus('LOAD ERROR',false,'The tournament data could not be loaded: '+this.errorText(e));console.error('RADIUM cloud pull failed:',e);return false}},
+    scheduleSync(){if(!window.RADIUM_AUTH?.user||!this.getId())return;const signature=this.currentSignature();if(lastSavedSignature&&signature===lastSavedSignature){this.state.dirty=false;return;}changeVersion++;this.state.dirty=true;if(syncing||startingPush||categoryDeleteInProgress){if(signature!==activePushSignature)syncAgain=true;return;}clearTimeout(timer);timer=setTimeout(()=>{if(syncing||startingPush||categoryDeleteInProgress){if(this.currentSignature()!==activePushSignature)syncAgain=true;return;}this.push();},500)},
     async waitForIdle(timeoutMs=30000){
       const started=Date.now();
       while(syncing||startingPush||categoryDeleteInProgress){
@@ -792,6 +885,7 @@ window.__RADIUM_SET_DATA(
       return r.data;
     },
     async loadTournament(id){
+      if(this.state.unsaved&&this.state.unsavedFor!==id)throw new Error('Changes to the current tournament are not saved yet. Wait until it shows SYNCED, then try again.');
       if(!(await this.init()))throw new Error('Supabase is not configured or could not initialize.');
       this.setId(id);
       await this.ensureMembership(id);
@@ -800,6 +894,7 @@ window.__RADIUM_SET_DATA(
       return id;
     },
     async startNewTournament(){
+  if(this.state.unsaved)throw new Error('Changes to the current tournament are not saved yet. Wait until it shows SYNCED, then try again.');
 
   if(!(await this.init())){
     throw new Error(
@@ -914,7 +1009,25 @@ window.__RADIUM_SET_DATA(
     async unfinishAnyoPerformance(categoryId,type,competitorId){if(!(await this.init()))throw new Error('Supabase is not configured.');const q={entry_id:competitorId,category_id:categoryId};const r=await window.RADIUM_DB.remove('anyo_performances',q);if(r.error)throw r.error;return true}
   };
   function eligibleForCategory(p,c){const age=Number(p.age);if(!Number.isFinite(age)||age<Number(c.ageFrom)||age>Number(c.ageTo))return false;if(c.sex&&c.sex!=='Mixed'&&c.sex!==p.sex)return false;if(c.event==='Arnis Anyo'){const e=p.events||{};const type=c.anyoType||'Individual';if(type==='Individual'&&!e.anyoIndividual)return false;if(type==='Synchronized'&&!e.anyoTeam)return false;if(type==='Mixed')return false;const combos=type==='Individual'?(Array.isArray(e.anyoIndividualEvents)?e.anyoIndividualEvents:[]):(Array.isArray(e.anyoSynchronizedEvents)?e.anyoSynchronizedEvents:[]);const style=c.anyoStyle||'Traditional';const wanted=`${style}|${c.anyoWeapon||'Any'}`;if(c.anyoWeapon&&c.anyoWeapon!=='Any'){if(combos.length&&!combos.includes(wanted))return false;const key=style==='Traditional'?'anyoTraditionalWeapons':'anyoNonTraditionalWeapons';const legacy=Array.isArray(e[key])?e[key]:[];if(!combos.length&&!legacy.includes(c.anyoWeapon))return false;}return true}if(c.event==='Livestick'&&!p.events?.livestick)return false;if(c.event!=='Arnis Anyo'&&p.events?.combat===false)return false;const w=Number(p.weight);return Number.isFinite(w)&&w>=Number(c.weightFrom||0)&&w<=Number(c.weightTo||999)}
-  async function cleanupTop(table,ids,tid,db,fail){const r=await db.select(table,{select:'id',eq:{tournament_id:tid}});await fail(table+' cleanup read',r);const stale=(r.data||[]).filter(old=>!ids.has(old.id)).map(old=>old.id);if(stale.length){if(typeof db.removeIn==='function')await fail(table+' stale cleanup',await db.removeIn(table,'id',stale,{tournament_id:tid}));else for(const id of stale)await fail(table+' stale cleanup',await db.remove(table,{id,tournament_id:tid}));}}
+  // gone = {teams, players, categories, anyo_entries}: ids that no longer exist in the database.
+  function dropDeleted(d,gone){
+    const P=gone.players,T=gone.teams,C=gone.categories,E=new Set(gone.anyo_entries);
+    for(const e of d.anyoEntries||[])if(C.has(e.categoryId)||(e.memberIds||[]).some(x=>P.has(x)))E.add(e.id);
+    const dead=r=>P.has(r.playerId)||C.has(r.categoryId)||E.has(r.entryId)||E.has(r.anyoEntryId)||E.has(r.competitorId);
+    d.players=(d.players||[]).filter(p=>!P.has(p.id));
+    d.teams=(d.teams||[]).filter(t=>!T.has(t.id));
+    d.categories=(d.categories||[]).filter(c=>!C.has(c.id));
+    d.anyoEntries=(d.anyoEntries||[]).filter(e=>!E.has(e.id));
+    for(const key of ['registrations','categoryPlayers','results','medals','anyoResults'])if(Array.isArray(d[key]))d[key]=d[key].filter(r=>!dead(r)&&!(key==='medals'&&T.has(r.teamId)));
+    for(const [key,w] of Object.entries(d.weighIns||{}))if(P.has(w?.playerId)||C.has(w?.categoryId)||P.has(key.split('|')[1])||C.has(key.split('|')[0]))delete d.weighIns[key];
+    // A bracket that holds a deleted player is no longer valid.
+    for(const c of d.categories)if((c.bracket?.rounds||[]).some(round=>(round||[]).some(m=>P.has(m?.red)||P.has(m?.blue)))){
+      c.bracket=null;
+      for(const key of ['results','medals'])if(Array.isArray(d[key]))d[key]=d[key].filter(r=>r.categoryId!==c.id||(key==='medals'&&r.source==='anyo'));
+    }
+    if(C.has(d.activeCategory))d.activeCategory=null;
+  }
+  async function cleanupTop(table,ids,tid,db,fail){const r=await db.select(table,{select:'id',eq:{tournament_id:tid}});await fail(table+' cleanup read',r);const stale=(r.data||[]).filter(old=>known[table].has(old.id)&&!ids.has(old.id)).map(old=>old.id);if(stale.length){if(typeof db.removeIn==='function')await fail(table+' stale cleanup',await db.removeIn(table,'id',stale,{tournament_id:tid}));else for(const id of stale)await fail(table+' stale cleanup',await db.remove(table,{id,tournament_id:tid}));}}
   window.RADIUM_CLOUD=cloud;
   function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
   function updateTournamentIdBadge(id){
@@ -994,6 +1107,10 @@ window.__RADIUM_SET_DATA(
     },150);
     ensureEmergencyBanner();updateEmergencyBanner();setInterval(updateEmergencyBanner,1000)
   });
-  window.addEventListener('online',async()=>{if(!window.RADIUM_AUTH?.user)return;await cloud.pull();});
+  window.addEventListener('online',async()=>{if(!window.RADIUM_AUTH?.user)return;try{await cloud.waitForIdle();}catch(e){return}
+    /* send what is waiting first; reload only after it is saved */
+    if(cloud.state.unsaved||cloud.state.dirty){cloud.state.loaded=true;if(!(await cloud.push()))return;}
+    await cloud.pull();});
+  window.addEventListener('beforeunload',e=>{const s=cloud.state;if(s.unsaved||s.syncing||s.dirty){e.preventDefault();e.returnValue='';}});
   window.addEventListener('offline',()=>{if(cloud.getId()){cloud.state.pendingCount=0;cloud.setStatus('OFFLINE • NOT SAVED',false,emergencyMessage());}});
 })();

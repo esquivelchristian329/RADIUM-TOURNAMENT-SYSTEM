@@ -21,7 +21,8 @@
           // Another init may have completed while the module was loading.
           if(!state.client){
             state.client = mod.createClient(cfg.url, cfg.anonKey, {
-              auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+              auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},
+              global:{fetch:(u,o={})=>fetch(u,o.signal||!window.AbortSignal?.timeout?o:{...o,signal:AbortSignal.timeout(60000)})}
             });
           }
           state.enabled = true;
@@ -86,11 +87,33 @@
     async signOut(){ return this.client().auth.signOut(); },
     async session(){ return this.client().auth.getSession(); },
     async select(table, query){
-      let q=this.client().from(table).select(query?.select||'*');
-      if(query?.eq) Object.entries(query.eq).forEach(([k,v])=>q=q.eq(k,v));
-      if(query?.order) q=q.order(query.order.column,{ascending:query.order.ascending!==false});
-      if(query?.limit) q=q.limit(query.limit);
-      return q;
+      const build=()=>{
+        let q=this.client().from(table).select(query?.select||'*');
+        if(query?.eq) Object.entries(query.eq).forEach(([k,v])=>q=q.eq(k,v));
+        if(query?.order) q=q.order(query.order.column,{ascending:query.order.ascending!==false});
+        return q;
+      };
+      if(query?.limit) return build().limit(query.limit);
+      return readAll(table,build);
+    },
+    async selectIn(table, query, column, values){
+      const list=Array.isArray(values)?[...new Set(values.filter(v=>v!==null&&v!==undefined))]:[];
+      const out=[];
+      // Long id lists are split so the request URL stays within limits.
+      for(let i=0;i<list.length;i+=100){
+        const chunk=list.slice(i,i+100);
+        const build=()=>{
+          let q=this.client().from(table).select(query?.select||'*');
+          if(query?.eq) Object.entries(query.eq).forEach(([k,v])=>q=q.eq(k,v));
+          q=q.in(column,chunk);
+          if(query?.order) q=q.order(query.order.column,{ascending:query.order.ascending!==false});
+          return q;
+        };
+        const r=await (query?.limit?build().limit(query.limit):readAll(table,build));
+        if(r.error)return r;
+        out.push(...(r.data||[]));
+      }
+      return {data:out,error:null};
     },
     async upsert(table, rows, options){ return this.client().from(table).upsert(rows,options||{onConflict:'id'}).select(); },
     async insert(table, rows){ return this.client().from(table).insert(rows).select(); },
@@ -106,11 +129,14 @@
     },
     async removeIn(table, column, values, filters){
       const ids=Array.isArray(values)?values.filter(v=>v!==null&&v!==undefined):[];
-      if(!ids.length)return {data:null,error:null};
-      let q=this.client().from(table).delete();
-      Object.entries(filters||{}).forEach(([k,v])=>q=q.eq(k,v));
-      q=q.in(column,ids);
-      return q;
+      let result={data:null,error:null};
+      for(let i=0;i<ids.length;i+=100){
+        let q=this.client().from(table).delete();
+        Object.entries(filters||{}).forEach(([k,v])=>q=q.eq(k,v));
+        result=await q.in(column,ids.slice(i,i+100));
+        if(result.error)return result;
+      }
+      return result;
     },
     subscribeMatches(tournamentId, callback){
       if(!state.enabled) return null;
@@ -122,6 +148,33 @@
     },
     statusText(){ return state.enabled && state.online ? 'CLOUD CONNECTED' : 'CLOUD DISCONNECTED'; }
   };
+  // Supabase returns at most 1,000 rows per request, so read in pages.
+  const PAGE_KEYS={category_players:['category_id','player_id']};
+  async function readAll(table,build){
+    const size=1000;
+    const first=await build().range(0,size-1);
+    if(first.error||(first.data||[]).length<size)return first;
+    const out=[];
+    for(let from=0;;from+=size){
+      let q=build();
+      (PAGE_KEYS[table]||['id']).forEach(k=>q=q.order(k,{ascending:true}));
+      const r=await q.range(from,from+size-1);
+      if(r.error)return r;
+      out.push(...r.data);
+      if(r.data.length<size)return {data:out,error:null};
+    }
+  }
   window.addEventListener('online',()=>{state.online=true;document.dispatchEvent(new CustomEvent('radium-db-status',{detail:state}));});
   window.addEventListener('offline',()=>{state.online=false;document.dispatchEvent(new CustomEvent('radium-db-status',{detail:state}));});
+})();
+
+/* Keep the app's own files on this device, so it opens fast on a slow connection. */
+(function(){
+  const me=document.currentScript?.src;
+  if(!me||!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
+  addEventListener('load',()=>{
+    navigator.serviceWorker.register(new URL('../sw.js',me)).then(()=>navigator.serviceWorker.ready).then(r=>{
+      setTimeout(()=>r.active?.postMessage({keep:[location.href,...performance.getEntriesByType('resource').map(e=>e.name)]}),3000);
+    }).catch(e=>console.warn('RADIUM offline files:',e));
+  });
 })();

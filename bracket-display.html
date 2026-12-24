@@ -438,7 +438,8 @@ async function load(){
     row=next;await hydrateNormalizedBracket();setStatus(true,'LIVE');setNotice('Live bracket loaded from the official tournament data. Changes will appear automatically.','ok');render();
   }catch(e){console.error(e);setStatus(false,'READ ERROR');setNotice('Unable to load the live bracket: '+(e.message||e),'error')}
 }
-function scheduleRealtimeLoad(){if(realtimeLoadTimer)return;realtimeLoadTimer=setTimeout(()=>{realtimeLoadTimer=null;load()},150)}
+let realtimeBusy=false,realtimeAgain=false;
+function scheduleRealtimeLoad(){if(realtimeBusy){realtimeAgain=true;return}if(realtimeLoadTimer)return;realtimeLoadTimer=setTimeout(async()=>{realtimeLoadTimer=null;realtimeBusy=true;try{await load()}finally{realtimeBusy=false;if(realtimeAgain){realtimeAgain=false;scheduleRealtimeLoad()}}},600)}
 function startRealtime(){if(!client||channel)return;channel=client.channel('radium-bracket-display')
   .on('postgres_changes',{event:'*',schema:'public',table:'tournaments'},payload=>{if(!row?.id||payload.new?.id===row.id||payload.old?.id===row.id)scheduleRealtimeLoad()})
   .on('postgres_changes',{event:'*',schema:'public',table:'matches'},payload=>{if(!row?.id||payload.new?.tournament_id===row.id||payload.old?.tournament_id===row.id)scheduleRealtimeLoad()})

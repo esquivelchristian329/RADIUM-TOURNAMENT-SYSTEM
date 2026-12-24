@@ -45,9 +45,9 @@ Deno.serve(async req=>{
       if(!roles.includes(role)) throw new Error('Invalid staff role.')
       const tournamentId=body.tournament_id||null
       const courtId=body.court_id||null
-      if(role==='TABLE_OFFICIAL' && courtId && !tournamentId) throw new Error('A Table Official court requires a tournament assignment.')
+      if(role==='TABLE_OFFICIAL' && !tournamentId) throw new Error('A Table Official requires a tournament assignment.'); if(role==='TABLE_OFFICIAL' && !courtId) throw new Error('A Table Official must be assigned to a court when the account is created.')
       if(tournamentId){ const {data:t,error:te}=await admin.from('tournaments').select('id').eq('id',tournamentId).maybeSingle(); if(te||!t) throw new Error('Tournament not found.') }
-      if(courtId){ const {data:c,error:ce}=await admin.from('courts').select('id,tournament_id').eq('id',courtId).maybeSingle(); if(ce||!c||String(c.tournament_id)!==String(tournamentId)) throw new Error('Court does not belong to the selected tournament.') }
+      if(courtId){ const {data:c,error:ce}=await admin.from('courts').select('id,tournament_id,active').eq('id',courtId).maybeSingle(); if(ce||!c||String(c.tournament_id)!==String(tournamentId)||c.active===false) throw new Error('Court does not belong to the selected tournament or is inactive.') }
       const generated = !body.email
       const email=String(body.email||`staff.${role.toLowerCase()}.${crypto.randomUUID().slice(0,8)}@radium.local`).toLowerCase()
       const password=String(body.password||`RADIUM-${role.slice(0,4)}-${crypto.randomUUID().replaceAll('-','').slice(0,10)}!`)
@@ -87,9 +87,9 @@ Deno.serve(async req=>{
     if(action==='assign_court'){
       const id=body.user_id,tournamentId=body.tournament_id,courtId=body.court_id
       if(!id||!tournamentId||!courtId) throw new Error('user_id, tournament_id and court_id are required.')
-      const {data:p}=await admin.from('profiles').select('role').eq('id',id).maybeSingle(); if(p?.role!=='TABLE_OFFICIAL') throw new Error('Only TABLE_OFFICIAL accounts can be assigned to courts.')
-      const {data:c}=await admin.from('courts').select('id,tournament_id').eq('id',courtId).maybeSingle(); if(!c||String(c.tournament_id)!==String(tournamentId)) throw new Error('Court mismatch.')
-      await admin.from('staff_court_assignments').update({active:false}).eq('user_id',id).eq('tournament_id',tournamentId)
+      const {data:p,error:pe}=await admin.from('profiles').select('role').eq('id',id).maybeSingle(); if(pe||String(p?.role||'').toUpperCase()!=='TABLE_OFFICIAL') throw new Error('Only TABLE_OFFICIAL accounts can be assigned to courts.')
+      const {data:c,error:ce}=await admin.from('courts').select('id,tournament_id,active').eq('id',courtId).maybeSingle(); if(ce||!c||String(c.tournament_id)!==String(tournamentId)||c.active===false) throw new Error('Court mismatch or selected court is inactive.')
+      const {error:deactivateError}=await admin.from('staff_court_assignments').update({active:false,updated_at:new Date().toISOString()}).eq('user_id',id).eq('tournament_id',tournamentId); if(deactivateError) throw deactivateError
       const {error}=await admin.from('staff_court_assignments').insert({tournament_id:tournamentId,user_id:id,court_id:courtId,active:true}); if(error)throw error
       return json({ok:true})
     }

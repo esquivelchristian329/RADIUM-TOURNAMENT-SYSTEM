@@ -147,7 +147,7 @@
     btn.disabled=true;btn.textContent='SENDING...'; if(err){err.hidden=true;err.textContent='';}
     try{
       if(!window.RADIUM_DB)throw new Error('Database bridge is not loaded.');
-      const init=await window.RADIUM_DB.init(); if(!init.enabled)throw new Error('Supabase is not configured or could not be initialized.');
+      const init=await window.RADIUM_DB.init(); if(!init.enabled)throw new Error('Could not connect. Check the internet, then reload the page.');
       const result=await window.RADIUM_DB.resetPassword(email, window.location.href.split('#')[0]);
       if(result.error)throw result.error;
       if(err){err.hidden=false;err.textContent='Reset link sent. Check your email, then open the link on this same RADIUM site.';}
@@ -164,7 +164,7 @@
     if(p.length<8){if(err){err.hidden=false;err.textContent='Password must be at least 8 characters.';}return;}
     btn.disabled=true;btn.textContent='UPDATING...'; if(err){err.hidden=true;err.textContent='';}
     try{
-      const init=await window.RADIUM_DB.init(); if(!init.enabled)throw new Error('Supabase is not configured or could not be initialized.');
+      const init=await window.RADIUM_DB.init(); if(!init.enabled)throw new Error('Could not connect. Check the internet, then reload the page.');
       const result=await window.RADIUM_DB.updatePassword(p);
       if(result.error)throw result.error;
       if(err){err.hidden=false;err.textContent='Password updated successfully. You can now sign in with your new password.';}
@@ -193,7 +193,7 @@
     btn.disabled=true;btn.textContent='SIGNING IN...';err.hidden=true;
     try{
       if(!window.RADIUM_DB)throw new Error('Database bridge is not loaded.');
-      const init=await window.RADIUM_DB.init(); if(!init.enabled)throw new Error('Supabase is not configured or could not be initialized.');
+      const init=await window.RADIUM_DB.init(); if(!init.enabled)throw new Error('Could not connect. Check the internet, then reload the page.');
       const result=await window.RADIUM_DB.signIn(email,password);
       if(result.error)throw result.error;
       const user=result.data?.user;

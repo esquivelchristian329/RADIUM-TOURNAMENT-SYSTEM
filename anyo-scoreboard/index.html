@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script src="../db/supabase-config.js"></script><script src="../js/supabase-db.js"></script>
+<head><script src="../db/supabase-config.js"></script><script src="../js/supabase-db.js?v=20261223v140"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07142d">
@@ -76,6 +76,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .timer{font-variant-numeric:tabular-nums;letter-spacing:0!important}
 
 </style>
+<link rel="stylesheet" href="theme.css?v=20261223v136">
 </head>
 <body>
 <div class="screen">
@@ -100,9 +101,9 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     </div>
 
     <div class="box finalbox">
-      <div class="box-title">FINAL SCORE</div>
+      <div class="box-title">TOTAL SCORE AFTER DEDUCTIONS</div>
       <div class="final-score" id="finalScore">0.00</div>
-      <div class="range">SCORE RANGE: 7.50 – 10.00</div>
+      <div class="range">COUNTED JUDGES TOTAL • 22.50 – 30.00 BEFORE DEDUCTIONS</div>
     </div>
 
     <div class="box timerbox">
@@ -218,8 +219,11 @@ function calc(){
   const vals=scores.slice(0,count);if(vals.some(v=>!Number.isFinite(v)))return null;
   let kept=vals.slice(),dropped=[];
   if(count===5){const sorted=vals.map((v,i)=>({v,i})).sort((a,b)=>a.v-b.v);const low=sorted.shift(),high=sorted.pop();dropped=[low.v,high.v];kept=sorted.map(x=>x.v)}
-  const avg=kept.reduce((a,b)=>a+b,0)/kept.length;
-  return {rawTotal:vals.reduce((a,b)=>a+b,0),keptTotal:kept.reduce((a,b)=>a+b,0),average:avg,dropped,scores:vals.slice()};
+  const keptTotal=kept.reduce((a,b)=>a+b,0);
+  const rawTotal=vals.reduce((a,b)=>a+b,0);
+  // Official Anyo score is a SUM, never an average: 5 judges use the
+  // remaining three after slash-out; 3 judges use all three.
+  return {rawTotal,keptTotal,average:keptTotal,dropped,scores:vals.slice(),tieBreakTotal:rawTotal};
 }
 function render(){
   document.getElementById('category').childNodes[0].textContent=categoryText();
@@ -231,11 +235,12 @@ function render(){
   b.innerHTML=Array.from({length:5},(_,i)=>`<div class="judge" style="display:${i<count?'flex':'none'}"><div class="judge-head">JUDGE ${i+1}</div><div class="judge-score"><input data-score="${i}" type="number" inputmode="decimal" min="7.5" max="10" step="0.1" value="${scores[i]??''}" aria-label="Judge ${i+1} score"></div></div>`).join('');
   b.querySelectorAll('[data-score]').forEach(x=>x.addEventListener('input',()=>{const raw=x.value.trim();const v=Number(raw);scores[Number(x.dataset.score)]=raw===''?null:(Number.isFinite(v)?Math.max(7.5,Math.min(10,Math.round(v*10)/10)):null);savedCurrent=false;document.getElementById('saveBtn').disabled=false;document.getElementById('nextBtn').disabled=true;update()}));
   document.getElementById('judgeFooter').textContent=count;
-  document.getElementById('ruleFooter').textContent=count===5?'Highest & lowest score will be removed.':`All ${count} judges' scores will be averaged.`;
+  document.getElementById('ruleFooter').textContent=count===5?'Highest & lowest slashed out; remaining 3 scores totaled.':`All ${count} judges' scores will be totaled.`;
   update();updateNextButton();
 }
 function totalDeduction(){return Object.keys(deductions).reduce((sum,k)=>sum+(Number(deductions[k])||0)*(Number(deductionRates[k])||0),0)}
-function finalScoreValue(){const c=calc();return c?Math.max(0,c.average-totalDeduction()):null}
+function finalScoreValue(){const c=calc();return c?Math.max(0,c.keptTotal-totalDeduction()):null}
+function tieBreakScoreValue(){const c=calc();return c?Math.max(0,c.rawTotal-totalDeduction()):null}
 function update(){
   const c=calc(), total=totalDeduction(), final=finalScoreValue();
   document.getElementById('finalScore').textContent=final!=null?final.toFixed(2):'0.00';
@@ -262,11 +267,11 @@ async function emit(payload){
   try{const bc=new BroadcastChannel('RADIUM_ANYO_SCORE');bc.postMessage(payload);bc.close()}catch(e){}
   return payload;
 }
-function buildPayload(){const c=calc();if(!c)return null;const final=finalScoreValue();return{time:new Date().toISOString(),court,categoryId,categoryName,competitorId:currentId,entryId:currentId,competitorType:'entry',judgeCount:count,scores:c.scores,rawTotal:c.rawTotal,dropped:c.dropped,keptTotal:c.keptTotal,average:c.average,judgeAverage:c.average,deductions:{...deductions},deductionRates:{...deductionRates},totalDeduction:totalDeduction(),finalScore:final,elapsedMs:Math.round(currentElapsed()),elapsedTime:formatTime(currentElapsed()),startedAt:startedAtIso,finishedAt:finishedAtIso||new Date().toISOString(),performerIndex,repeatAttempt:qs.get('repeat')==='1',finished:true}}
-function openSave(){if(running){alert('Press STOP to end the performance before saving. The final time will then be revealed.');return}if(elapsedMs<=0){alert('Start and stop the performance timer before saving.');return}const c=calc();if(!c){alert('Enter all active judge scores from 7.5 to 10.0.');return}document.getElementById('saveMessage').textContent=`Judge average ${c.average.toFixed(2)} • Deduction −${totalDeduction().toFixed(2)} • Final ${finalScoreValue().toFixed(2)} • Time ${formatTime(currentElapsed())}. Save this Anyo performance?`;document.getElementById('saveOverlay').style.display='flex'}
+function buildPayload(){const c=calc();if(!c)return null;const final=finalScoreValue();return{time:new Date().toISOString(),court,categoryId,categoryName,competitorId:currentId,entryId:currentId,competitorType:'entry',judgeCount:count,scores:c.scores,rawTotal:c.rawTotal,dropped:c.dropped,keptTotal:c.keptTotal,average:c.average,judgeAverage:c.keptTotal,tieBreakScore:tieBreakScoreValue(),deductions:{...deductions},deductionRates:{...deductionRates},totalDeduction:totalDeduction(),finalScore:final,elapsedMs:Math.round(currentElapsed()),elapsedTime:formatTime(currentElapsed()),startedAt:startedAtIso,finishedAt:finishedAtIso||new Date().toISOString(),performerIndex,repeatAttempt:qs.get('repeat')==='1',finished:true}}
+function openSave(){if(running){alert('Press STOP to end the performance before saving. The final time will then be revealed.');return}if(elapsedMs<=0){alert('Start and stop the performance timer before saving.');return}const c=calc();if(!c){alert('Enter all active judge scores from 7.5 to 10.0.');return}document.getElementById('saveMessage').textContent=`Counted judges total ${c.keptTotal.toFixed(2)} • Deduction −${totalDeduction().toFixed(2)} • Final ${finalScoreValue().toFixed(2)} • Time ${formatTime(currentElapsed())}. Save this Anyo performance?`;document.getElementById('saveOverlay').style.display='flex'}
 function closeSave(){document.getElementById('saveOverlay').style.display='none'}
 let anyoSaving=false;
-async function confirmSave(){if(anyoSaving)return;const payload=buildPayload();if(!payload)return;anyoSaving=true;document.getElementById('confirmSave').disabled=true;stopTimer();try{await emit(payload);savedCurrent=true;document.getElementById('saveBtn').disabled=true;updateNextButton();closeSave();alert('Performance finished and saved successfully.')}catch(e){console.error('Anyo Supabase save failed:',e);alert('Result was NOT saved. Please check the connection: '+(e.message||e));}finally{anyoSaving=false;document.getElementById('confirmSave').disabled=false;}} 
+async function confirmSave(){if(anyoSaving)return;const payload=buildPayload();if(!payload)return;anyoSaving=true;document.getElementById('confirmSave').disabled=true;document.getElementById('confirmSave').textContent='SAVING…';stopTimer();try{await emit(payload);savedCurrent=true;document.getElementById('saveBtn').disabled=true;updateNextButton();closeSave();alert('Performance finished and saved successfully.')}catch(e){console.error('Anyo Supabase save failed:',e);alert('Result was NOT saved. Please check the connection: '+(e.message||e));}finally{anyoSaving=false;document.getElementById('confirmSave').disabled=false;document.getElementById('confirmSave').textContent='SAVE RESULT';}} 
 function loadPerformer(index){if(index<0||index>=entryList.length)return;const e=entryList[index];if(!e)return;performerIndex=index;currentId=e.id;currentType='entry';scores=[null,null,null,null,null];Object.keys(deductions).forEach(k=>deductions[k]=0);savedCurrent=false;resetTimer();document.getElementById('saveBtn').disabled=true;render()}
 document.querySelectorAll('[data-deduct]').forEach(btn=>btn.addEventListener('click',()=>{const k=btn.dataset.deduct,dir=Number(btn.dataset.dir)||0;deductions[k]=Math.max(0,(deductions[k]||0)+dir);update()}));
 ['tv','dv','lv','fp'].forEach(k=>document.getElementById(k+'Rate')?.addEventListener('input',e=>{deductionRates[k]=Math.max(0,Number(e.target.value)||0);update()}));
@@ -279,5 +284,6 @@ function updateClock(){document.getElementById('clock').textContent='System Time
 document.getElementById('fullscreenBtn')?.addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen?.();}catch(e){alert('Full screen is not available on this device/browser.');}});
 setInterval(updateClock,1000);updateClock();(async()=>{try{await loadScoreboardRole();await loadTournamentTitle();await loadOfficialEntries();if(entryList.length)loadPerformer(performerIndex);else{currentId='';render();renderTimer();document.getElementById('saveBtn').disabled=true;document.getElementById('nextBtn').disabled=true;document.getElementById('performerNumber').textContent='--';document.getElementById('category').setAttribute('data-empty','true');}}catch(e){console.error('Anyo scoreboard load failed:',e);alert('Anyo scoreboard could not be loaded from Supabase. '+(e.message||e));document.getElementById('saveBtn').disabled=true;}})();
 </script>
+<script src="../js/tv-screen.js?v=20261223v139"></script>
 </body>
 </html>

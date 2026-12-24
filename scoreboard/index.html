@@ -1,5 +1,5 @@
 <!DOCTYPE html>  <html lang="en">  
-<head><script src="../db/supabase-config.js"></script><script src="../js/supabase-db.js"></script>  
+<head><script src="../db/supabase-config.js"></script><script src="../js/supabase-db.js?v=20261223v140"></script>  
 <meta charset="UTF-8">  
 <meta name="viewport" content="width=device-width, initial-scale=1.0">  
 <title>RADIUM Scoreboard</title>    
@@ -373,6 +373,7 @@ button{
 .center>.controls button{min-width:0;min-height:42px;padding:7px 4px;font-size:clamp(8px,.72vw,12px);line-height:1.05;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:900px){.score-section .controls{width:min(220px,82%)}.center>.controls button{font-size:10px}}
 </style>
+<link rel="stylesheet" href="theme.css?v=20261223v135">
 </head>  <body>  <div class="scoreboard">  <div class="title-container" id="scoreboardHeader"><img class="top-logo scoreboard-logo" id="logo1" alt=""><img class="top-logo scoreboard-logo" id="logo2" alt=""><div id="tournamentTitle" class="title" style="font-size:clamp(15px,1.7vw,28px);letter-spacing:2px;max-width:70%;white-space:normal;overflow:visible;text-overflow:clip">RADIUM TOURNAMENT</div><img class="top-logo scoreboard-logo" id="logo3" alt=""><img class="top-logo scoreboard-logo" id="logo4" alt=""></div><div class="top">  
 
     <!-- BLUE -->  
@@ -855,6 +856,7 @@ function sendMatchResult(winner){
   const rd=Number(recorded.redDisarms??state.redDisarms)||0;
   window.__RADIUM_ROUND_SCORES=prior;
   const payload={time:new Date().toISOString(),completedAt:new Date().toISOString(),court:Number(scoreCourt)||1,categoryId:m.categoryId,categoryName:m.categoryName||'',event:m.event||'',round:bracketRound,match,blue:m.blue,red:m.red,blueName:m.blueName||m.blue,redName:m.redName||m.red,blueScore,redScore,winner:winner==='BLUE'?m.blue:m.red,winnerSide:winner,blueFouls:bf,redFouls:rf,blueDisarms:bd,redDisarms:rd,roundScores:window.__RADIUM_ROUND_SCORES,official:'Scoreboard',matchFormat:(document.getElementById('matchFormat')?.value==='3'?'best3':'single'),correction:!!completedResultEdit};
+  toast('Saving result… please wait.');
   saveCombatResultCloud(payload).then(()=>{resultSaving=false;try{if(window.opener&&!window.opener.closed)window.opener.postMessage({type:'RADIUM_MATCH_RESULT',payload},'*')}catch(e){} resultSent=true;document.querySelectorAll('.winner-buttons button').forEach(b=>b.disabled=true);const eb=document.getElementById('editCompletedBtn');if(eb)eb.style.display='inline-block';toast('Result saved and sent to the tournament bracket.');}).catch(e=>{resultSaving=false;console.error('Combat result save failed:',e);document.querySelectorAll('.winner-buttons button').forEach(b=>b.disabled=false);alert('Result was NOT saved. Please check the connection and try again. '+(e.message||e));});
   document.querySelectorAll('.winner-buttons button').forEach(b=>b.disabled=true);
 }
@@ -1079,9 +1081,22 @@ async function markMatchStarted(){
     const fmt=document.getElementById('matchFormat');if(fmt)fmt.disabled=true;
 }
 function syncMatchFormatLock(){const fmt=document.getElementById('matchFormat');if(!fmt)return;const locked=!!(currentMatch?.status==='IN_PROGRESS'||currentMatch?.status==='COMPLETED'||currentMatch?.startedAt||window.__RADIUM_ROUND_SCORES?.some(Boolean)||completedResultEdit);fmt.disabled=locked;}
+let startingTimer=false;
 function startTimer(){
-    if(isRunning)return;
-    markMatchStarted().then(()=>{
+    if(isRunning||startingTimer)return;
+    startingTimer=true;
+    /* Save "match started" but wait at most 1.5 s for the server before running the clock. */
+    const marked=markMatchStarted().then(()=>null,e=>e);
+    Promise.race([marked,new Promise(r=>setTimeout(r,1500,'slow'))]).then(first=>{
+      startingTimer=false;
+      const lost=e=>!navigator.onLine||/fetch|network|timeout|abort|load failed/i.test(String(e?.message||e));
+      const refused=e=>{console.error('Match start save failed:',e);pauseTimer();alert('The match could not be started. '+(e.message||e));};
+      if(first&&first!=='slow'){if(!lost(first))return refused(first);toast('Weak internet: the clock is running. The start was not recorded yet.');}
+      if(first==='slow')marked.then(e=>{if(e&&!lost(e))refused(e)});
+      runClock();
+    });
+}
+function runClock(){
       syncMatchFormatLock();
       manualTimeEdit();
       if(remainingMs<=0)return;
@@ -1098,7 +1113,6 @@ function startTimer(){
           autoDecideRoundWinner();
         }
       },50);
-    }).catch(e=>{console.error('Match start save failed:',e);alert('The match could not be started. '+(e.message||e));});
 }
 /* PAUSE */  
   
@@ -1260,5 +1274,6 @@ updateTimer();
 </script>
 <audio id="buzzerSound">
     <source src="../buzzer.mp3" type="audio/mpeg">
-</audio></body>
+</audio><script src="../js/tv-screen.js?v=20261223v139"></script>
+</body>
 </html>  

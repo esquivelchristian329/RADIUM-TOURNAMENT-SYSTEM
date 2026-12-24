@@ -1,0 +1,104 @@
+/* RADIUM V135 scoreboard look. Styling only: delete the <link> to this file to get the old design back.
+   No !important on backgrounds or display that the scoreboard script changes while running. */
+html body{background:#07142d;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html body *{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body .scoreboard{width:100%;height:100vh;height:100dvh;min-height:600px;padding:10px;gap:10px;overflow:visible}
+body .title-container{min-height:0;gap:10px}
+body .title-container .scoreboard-logo{width:40px;height:40px}
+body .title-container .title{font-size:clamp(16px,1.8vw,24px);letter-spacing:.5px;line-height:1.2}
+
+body .top{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,26vw,380px) minmax(0,1fr);gap:10px}
+body .panel{border:0;border-radius:16px;padding:12px;gap:8px;min-width:0;min-height:0;display:flex;flex-direction:column}
+body .panel.blue{background:#1456b0}
+body .panel.red{background:#b81d2c}
+body .panel h2{font-size:clamp(18px,2vw,30px);line-height:1.15;overflow-wrap:anywhere}
+body .score-section{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center}
+body .score-section .label{font-size:13px;opacity:.85}
+body .panel .score-input{font-size:clamp(72px,min(11vw,24vh),190px)!important;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+body .score-section .controls{width:100%;grid-template-columns:2fr 1fr;gap:10px;margin:8px 0 0}
+body .score-section .controls button{min-height:60px;margin:0;align-items:center;font-size:30px;border-radius:12px}
+body .panel .add{background:#fff;color:#07142d}
+body .panel .minus{background:transparent;color:#fff;border:2px solid #fff}
+body .champion-text{margin-top:4px;font-size:18px}
+body .champion-text:empty{display:none}
+
+/* Each whole tile is the tap target for its checkbox */
+body .penalties{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+body .penalty{position:relative;min-height:46px;display:flex;align-items:center;justify-content:center;padding:4px;border:2px solid rgba(255,255,255,.55);border-radius:10px}
+body .penalty-title{font-size:12px;font-weight:700}
+body .penalty .check{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+body .penalty:has(.check:checked){background:#f6c21a;border-color:#f6c21a;color:#07142d}
+body .penalty:has(.check:checked) .penalty-title::before{content:"✓ "}
+body .penalty:has(.check:focus-visible){outline:3px solid #fff;outline-offset:2px}
+body .penalty:has(.check:disabled){opacity:.5}
+body .penalty:has(button){padding:0;border:0}
+body .penalty .dq-btn,body .penalty .noshow-btn{height:100%;min-height:46px;font-size:12px;border-radius:10px}
+body .penalty .noshow-btn{background:#07142d;border:1px solid #fff}
+
+body .center{border:0;border-radius:16px;background:#0e2147;padding:10px;gap:6px;min-width:0;min-height:0;display:grid;grid-template-columns:1fr 1fr;align-content:center}
+body .center>*{grid-column:1/-1;min-width:0}
+body .center>.timer-label{display:none}
+body .center .timer-wrap{flex:none}
+body .center .timer{font-size:clamp(44px,min(5vw,11vh),76px)!important;min-width:100%;padding:8px}
+body .center>.controls{margin:0;gap:6px}
+body .center>.controls button{min-height:42px;margin:0;align-items:center;font-size:13px;border-radius:10px}
+body .center .reset,body .center .fullscreen-btn{background:transparent;color:#fff;border:1px solid #6b7fa8}
+body .center #advanceMatchBtn{background:#f6c21a;color:#07142d}
+body .center #advanceMatchBtn:disabled{opacity:.45}
+body .center>.round-label{grid-column:auto;font-size:11px;text-align:center;color:#b8c6e0;align-self:end}
+body .center>#matchFormat,body .center>#round{grid-column:auto;height:40px;border:1px solid #6b7fa8;border-radius:10px;background:#07142d;padding:0 6px}
+body .center>#matchFormat{font-size:12px}
+body .center>#round{font-size:24px}
+/* Format and round sit side by side */
+body .center>.round-label:nth-of-type(4){grid-row:4;grid-column:1}
+body .center>#matchFormat{grid-row:5;grid-column:1}
+body .center>.round-label:nth-of-type(5){grid-row:4;grid-column:2}
+body .center>#round{grid-row:5;grid-column:2}
+body .center>.winner-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+body .winner-buttons button{min-height:52px;font-size:15px}
+body .winner-buttons .blue{background:#1456b0;color:#fff}
+body .winner-buttons .red{background:#b81d2c;color:#fff}
+body .winner-buttons #editCompletedBtn{grid-column:1/-1;background:#f6c21a;color:#07142d}
+body button:disabled{cursor:not-allowed}
+
+body .bottom{height:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+body .round-card{border:1px solid #33497a;border-radius:12px;padding:6px 10px;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:0 8px}
+body .round-card h3,body .round-card .winner-display{font-size:14px}
+body .round-card .round-score{font-size:14px}
+
+@media (max-width:700px){
+  body{overflow:auto}
+  body .scoreboard{height:auto;min-height:100dvh;padding:8px;gap:8px}
+  body .title-container .scoreboard-logo{width:28px;height:28px}
+  body .top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;flex:none}
+  body .center{grid-column:1/-1;grid-row:1}
+  body .panel{grid-row:2;padding:8px}
+  body .center .timer{font-size:64px!important}
+  body .center>.controls button{min-height:44px}
+  body .panel .score-input{font-size:96px!important}
+  body .score-section .controls{grid-template-columns:1fr;gap:8px}
+  body .score-section .controls .add{min-height:80px;font-size:40px}
+  body .score-section .controls .minus{min-height:48px}
+  body .penalties{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body .bottom{grid-template-columns:1fr}
+}
+/* Phone held sideways */
+@media (max-height:500px) and (min-width:560px){
+  body{overflow:auto}
+  body .scoreboard{height:auto;min-height:0;padding:6px;gap:6px}
+  body .top{grid-template-columns:minmax(0,1fr) 260px minmax(0,1fr);gap:6px}
+  body .panel{grid-row:auto;grid-column:auto;padding:8px}
+  body .center{grid-row:auto;grid-column:auto}
+  body .panel .score-input{font-size:72px!important}
+  body .score-section .controls{grid-template-columns:2fr 1fr}
+  body .score-section .controls .add{min-height:52px}
+  body .penalties{grid-template-columns:repeat(4,minmax(0,1fr))}
+  body .center .timer{font-size:44px!important}
+}
+/* Hide the browser's up/down arrows on score boxes; the + and - buttons do that job */
+body .score-input,body .center>#round{appearance:textfield;-moz-appearance:textfield}
+body .score-input::-webkit-inner-spin-button,body .score-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+body .center>#matchFormat{font-size:11px;padding:0 2px}
+/* Award buttons stay under match format and round */
+body .center>.winner-buttons{grid-row:6}
+body .center>#matchFormat{font-size:10px}

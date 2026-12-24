@@ -1,0 +1,44 @@
+/* RADIUM V137 popup forms (screen only) */
+html body [data-player-tab-panel][hidden],html body [data-category-panel][hidden]{display:none!important}
+.rx-dialog{box-sizing:border-box;width:min(920px,calc(100vw - 32px));max-width:none;max-height:min(90vh,calc(100dvh - 32px));padding:0;border:0;border-radius:14px;background:#fff;color:#0f1b33;box-shadow:0 24px 70px rgba(5,15,40,.45);overflow:hidden}
+.rx-dialog[open]{display:flex;flex-direction:column}
+.rx-dialog::backdrop{background:rgba(7,18,42,.62)}
+#rx-team{width:min(520px,calc(100vw - 32px))}
+.rx-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 12px 20px;background:#0b2147;color:#fff;flex:none}
+html body .app-shell .content dialog.rx-dialog .rx-head h3{margin:0;color:#fff!important;font-size:18px;text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx-close{flex:none;width:44px;height:44px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font-size:18px;cursor:pointer}
+.rx-body{overflow:auto;overscroll-behavior:contain;padding:0 20px;flex:1;min-height:0}
+html body .rx-dialog .rx-body>.card{margin:0;padding:16px 0 0;border:0;box-shadow:none;background:transparent}
+html body .rx-dialog :is(input:not([type=checkbox]),select){min-height:46px;font-size:16px}
+html body .rx-dialog .player-action-buttons,html body .rx-dialog #rx-actions,html body #rx-category .button-grid,html body #rx-team #saveTeam,html body #rx-staff .button-grid{position:sticky;bottom:0;z-index:2;background:#fff;border-top:1px solid #dbe1ec;padding:12px 0;margin:14px 0 0}
+html body #rx-team #saveTeam{width:100%;min-height:48px}
+html body #rx-category .button-grid,html body #rx-staff .button-grid{grid-template-columns:2fr 1fr}
+html body .rx-dialog .button-grid .btn{min-height:48px}
+.rx-sr{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;opacity:0;pointer-events:none}
+.rx-seg{display:flex;gap:6px;flex-wrap:wrap}
+html body .rx-dialog .rx-seg button{flex:1 1 auto;min-height:46px;padding:8px 14px;border:1px solid #c7d0e0;border-radius:8px;background:#fff;color:#0f1b33;font-weight:600;font-size:14px;cursor:pointer}
+html body .rx-dialog .rx-seg button.on{background:#1456b0;border-color:#1456b0;color:#fff}
+html body .rx-dialog .rx-seg button:disabled{opacity:.4;cursor:default}
+.rx-more{display:block!important;grid-column:1/-1}
+.rx-more summary{cursor:pointer;padding:12px 0;color:#1456b0;font-weight:700}
+.rx-more-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+html body .rx-dialog :is(.player-event-options,.check-grid-three) label{min-height:48px;border:1px solid #c7d0e0;border-radius:8px;padding:10px 12px;display:flex;align-items:center;gap:10px;cursor:pointer}
+html body .rx-dialog :is(.player-event-options,.check-grid-three) label:has(input:checked){border-color:#1456b0;background:#e8f0fc;box-shadow:inset 0 0 0 1px #1456b0}
+html body .rx-dialog input[type=checkbox]{width:20px;height:20px;flex:none}
+.rx-bar{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin:0 0 12px}
+html body .rx-add{min-height:46px;white-space:nowrap}
+html body .rx-dialog [hidden],html body .rx-bar[hidden],html body .rx-add[hidden]{display:none!important}
+html body .app-shell dialog.rx-dialog .player-event-options label:not(:has(input:checked)){background:#fff!important;color:#0f1b33!important}
+html body .app-shell dialog.rx-dialog .player-event-options label :is(b,span){color:#0f1b33!important}
+html body .app-shell dialog.rx-dialog .player-event-options label small{color:#4a5874!important}
+.rx-extra{display:flex;justify-content:flex-end;margin-top:12px}
+html body .rx-presets .help-text.full{margin-top:10px!important;display:block}
+@media (max-width:640px){
+  .rx-dialog,#rx-team{width:100vw;height:100vh;height:100dvh;max-height:none;margin:0;border-radius:0}
+  .rx-body{padding:0 14px}
+  html body .rx-dialog :is(.form-grid,.player-event-options,.check-grid-three,.anyo-registration-grid){grid-template-columns:1fr!important}
+  html body .rx-dialog .player-action-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  html body .rx-dialog .player-action-buttons #savePlayer{grid-column:1/-1}
+  html body .rx-add{width:100%}
+}
+@media print{.rx-dialog,.rx-bar,.rx-add{display:none!important}}

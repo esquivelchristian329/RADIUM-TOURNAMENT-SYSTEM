@@ -122,7 +122,18 @@
     window.RADIUM_RECONCILE_BRACKET_ADVANCES = reconcileBracketAdvances;
     // Recover a completed result whose advancement was interrupted, even after reload.
     setTimeout(reconcileBracketAdvances, 1800);
-    setInterval(reconcileBracketAdvances, 12000);
+    // React to match changes as they happen; the timer is only a backup.
+    let channel = null, channelTid = '', pending = null;
+    const soon = () => { clearTimeout(pending); pending = setTimeout(reconcileBracketAdvances, 800); };
+    const watch = () => {
+      const tid = String(cloud.getId?.() || ''), client = window.RADIUM_DB?.state?.client;
+      if (!client || tid === channelTid) return;
+      if (channel) client.removeChannel(channel);
+      channelTid = tid;
+      channel = tid ? client.channel('radium-advance-' + tid).on('postgres_changes', { event: '*', schema: 'public', table: 'matches', filter: 'tournament_id=eq.' + tid }, soon).subscribe() : null;
+    };
+    setInterval(watch, 3000);
+    setInterval(() => { if (!document.hidden) reconcileBracketAdvances(); }, 30000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reconcileBracketAdvances(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });

@@ -102,6 +102,7 @@
       throw new Error('Tournament state is not ready.');
     }
 
+    window.RADIUM_CLOUD?.forgetLoadedRows?.();
     window.__RADIUM_SET_DATA(payload, { fromCloud: true });
     cloud.setId(tid);
     cloud.state.loaded = true;

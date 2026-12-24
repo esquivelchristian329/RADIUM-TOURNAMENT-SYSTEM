@@ -1,0 +1,90 @@
+/* RADIUM V136 look. Styling only: remove the <link> to this file to get the old design back.
+   Screen only, so printed reports and brackets are unchanged. */
+@media screen{
+html body{--rd-navy:#0b2147;--rd-blue:#1456b0;--rd-red:#b81d2c;--rd-gold:#f6c21a;--rd-ink:#0f1b33;--rd-mute:#4a5874;--rd-line:#dbe1ec;--rd-bg:#f4f6fa}
+html body .app-shell{background:var(--rd-bg);color:var(--rd-ink)}
+html body .app-shell :is(button,input,select,textarea){font-family:inherit}
+
+/* Menu */
+html body .sidebar{background:var(--rd-navy);box-shadow:none}
+html body .sidebar .nav-item{min-height:42px;border-radius:8px;font-size:13px}
+html body .sidebar .nav-item.active{background:var(--rd-gold);color:var(--rd-navy);box-shadow:none;font-weight:700}
+html body .sidebar .nav-group-label,html body .sidebar .nav-section-title{color:#93a3c2;font-size:12px}
+
+/* Top bar */
+html body .topbar{background:#fff;border-bottom:1px solid var(--rd-line);box-shadow:none}
+html body .topbar .top-user,html body .topbar .top-user :is(span,small){color:var(--rd-ink)}
+html body .topbar .top-search input{border-radius:8px;border:1px solid #c7d0e0;min-height:40px}
+
+/* Pages, headings, cards */
+html body .app-shell .content,html body .app-shell .content.wide{background:transparent;box-shadow:none;border:0;padding-bottom:72px}
+html body .app-shell .page-heading h1,html body .app-shell .page-heading h2{color:var(--rd-ink);letter-spacing:0;text-transform:none}
+html body .app-shell .muted,html body .app-shell .help-text,html body .app-shell .section-hint{color:var(--rd-mute)}
+html body .app-shell .card,html body .app-shell .control-card{background:#fff;color:var(--rd-ink);border:1px solid var(--rd-line);border-radius:14px;box-shadow:0 1px 2px rgba(11,33,71,.05)}
+html body .app-shell .player-form-section,html body .app-shell .anyo-registration-box{background:#f8fafd;color:var(--rd-ink);border:1px solid var(--rd-line);border-radius:12px}
+html body .app-shell .player-form-section :is(h3,h4,label,span,strong){color:var(--rd-ink)}
+
+/* Forms */
+html body .app-shell .field>:is(input,select,textarea),html body .app-shell :is(select.search,input.search),html body .modal-card :is(input,select,textarea){min-height:44px;border:1px solid #c7d0e0;border-radius:8px;background:#fff;color:var(--rd-ink)}
+html body .app-shell .field>textarea{min-height:90px}
+html body :is(input,select,textarea,button,a):focus-visible{outline:3px solid var(--rd-gold);outline-offset:2px}
+
+/* Buttons: blue = main action, white = secondary, red = destructive */
+html body .app-shell .btn,html body .modal-card .btn{min-height:42px;border-radius:8px;font-weight:600;background:#fff;color:var(--rd-navy);border:1px solid #9aa8c2;box-shadow:none}
+html body .app-shell .btn.small{min-height:34px}
+html body .app-shell .btn.primary,html body .modal-card .btn.primary{background:var(--rd-blue);border-color:var(--rd-blue);color:#fff}
+html body .app-shell .btn.danger,html body .modal-card .btn.danger{background:var(--rd-red);border-color:var(--rd-red);color:#fff}
+html body .app-shell .hero .btn{background:#fff;color:var(--rd-navy);border-color:#fff}
+html body .app-shell .btn:disabled{opacity:.5;cursor:not-allowed}
+html body .app-shell .big-action{border-radius:14px;box-shadow:none}
+html body .app-shell .category-tab{border-radius:8px;min-height:42px}
+html body .app-shell .category-tab.active{background:var(--rd-navy);color:#fff}
+
+/* Dashboard */
+html body .app-shell .hero.card{background:var(--rd-navy);border-color:var(--rd-navy);color:#fff}
+html body .app-shell .hero.card :is(h1,h2,p,.muted){color:#fff}
+html body .app-shell .stats-grid .stat,html body .app-shell .stats-grid>*{border-radius:14px;box-shadow:none}
+
+/* Tables */
+html body .app-shell .table-wrap{border-radius:12px;overflow-x:auto}
+html body .app-shell .table-wrap th{background:#eef2f8;color:var(--rd-mute)}
+html body .app-shell .table-wrap td{color:var(--rd-ink)}
+html body .app-shell .table-wrap :is(th,td){padding-top:10px;padding-bottom:10px}
+
+/* Registration import banner: the step text was dark on dark blue */
+html body .app-shell .entry-hero-card{background:var(--rd-navy)}
+html body .app-shell .entry-hero-card :is(h2,h3,strong,p,.entry-step){color:#fff}
+
+html body #radiumSnapshotButton{border-radius:999px;font-size:12px;opacity:.92}
+html body .modal-card{border-radius:16px}
+
+/* Sign-in */
+html body #radiumAuthGate :is(input,button){min-height:46px;border-radius:8px}
+
+@media (max-width:800px){
+  html body .sidebar .nav-item{min-height:46px}
+  html body .app-shell .content,html body .app-shell .content.wide{padding-left:10px;padding-right:10px}
+  html body .app-shell .btn{min-height:44px}
+  html body .app-shell .field>:is(input,select,textarea){font-size:16px}
+}
+}
+
+/* The older stylesheets force these with !important, so the new colours must too */
+@media screen{
+html body .app-shell #mainNav.sidebar{background:#0b2147!important}
+html body .app-shell #mainNav .nav-item.active{background:#f6c21a!important;color:#0b2147!important;box-shadow:none!important}
+html body .app-shell #mainNav .nav-item.active *{color:#0b2147!important}
+html body .app-shell #dashboardPage .hero{background:#0b2147!important;border-color:#0b2147!important}
+html body .app-shell #dashboardPage .stats-grid .stat{background:#fff!important;color:#0f1b33!important;border:1px solid #dbe1ec;border-top:4px solid #1456b0;box-shadow:none!important}
+html body .app-shell #dashboardPage .stats-grid .stat *{background:transparent!important;color:#0f1b33!important}
+html body .app-shell #dashboardPage .stats-grid .stat:nth-child(2){border-top-color:#168a52}
+html body .app-shell #dashboardPage .stats-grid .stat:nth-child(3){border-top-color:#6b35d6}
+html body .app-shell #dashboardPage .stats-grid .stat:nth-child(4){border-top-color:#d99000}
+html body .app-shell .entry-hero-card h2{color:#fff!important}
+html body .app-shell .page:not(.tv-page),html body .app-shell .page:not(.tv-page) .content{background:#f4f6fa!important}
+html body .app-shell{background:#f4f6fa!important}
+}
+
+/* File drop area: its dashed border was breaking across the text */
+@media screen{html body .app-shell label.entry-upload{display:block;text-align:center;border:2px dashed #9aa8c2;border-radius:12px;padding:20px}
+html body .app-shell label.entry-upload :is(input[type=file]){max-width:100%}}

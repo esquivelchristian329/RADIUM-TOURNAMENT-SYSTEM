@@ -1,0 +1,17 @@
+/* RADIUM V136 look for the Anyo scoreboard. Styling only. */
+@media screen{
+html body{--bg:#07142d;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html body .screen :is(.header,.eventbar,.top>.box,.judges,.bottom-info){border-radius:12px;overflow:hidden;box-shadow:none;border-color:#33497a}
+html body .screen .box-title,html body .screen .judge-head{background:#0e2147}
+html body .screen .actions button{border-radius:10px;box-shadow:none;border-color:#6b7fa8}
+html body .screen .actions .save{background:#f6c21a;color:#07142d}
+html body .screen .actions :is(.change,.rank){background:#0e2147}
+html body .screen .timer-controls button{border-radius:8px}
+@media (min-width:901px){
+  /* Let the page grow instead of cutting off the stopwatch buttons on short laptop screens */
+  html body{overflow:auto}
+  html body .screen{height:auto;min-height:100dvh}
+  html body .screen .top{flex:1 0 270px;min-height:270px}
+  html body .screen .judges{height:110px;flex-basis:110px}
+}
+}
